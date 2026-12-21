@@ -1,33 +1,31 @@
 'use strict';
-// Attack & Anti-Cheat Service :3013 (PM2 cluster 2x) ห้ามเก็บ state ใน process: ทุกอย่างอยู่ใน Redis
+// Run Service (path เดิม /api/attack) :3023 (PM2 cluster 2x) ห้ามเก็บ state ใน process: ทุกอย่างอยู่ใน Redis
 //
-// โปรโตคอล:
-//   POST /api/attack/session              → ได้ nonce แรก (ขอใหม่ = chain เก่าใช้ไม่ได้)
-//   POST /api/attack/tap   {nonce, taps}  → client รวมการแตะไว้แล้วส่งทุก ~TAP_SEND_EVERY_MS (ค่าเริ่มต้น 1000ms)
-//   POST /api/attack/skill {nonce, skill} → ใช้ charge ที่ได้จากควิซ
-// ทุกคำตอบมี nonce ถัดไปให้ ดาเมจคำนวณที่ Server เท่านั้น
+// โปรโตคอล (Blueprint ข้อ 4.1–4.2):
+//   POST /api/attack/session                → nonce แรก + กติกาของรอบ + สถานะตัวเอง + ขวดช่วงแรก (ขอใหม่ = chain เก่าใช้ไม่ได้)
+//   POST /api/attack/tap   {nonce, taps, jumps, events:[{type:'collect', id, t}]}
+//                                            → client รวมการกด 2 ปุ่ม + การแตะขวดไว้แล้วส่งทุก TAP_SEND_EVERY_MS
+//                                              ตรวจ nonce, เพดาน, ขวด, ระยะ, เส้นชัย ทั้งหมดใน lua/tap.lua ครั้งเดียว
+//   POST /api/attack/skill {nonce, skill:'power'} → ใช้ charge จากควิซ: Power x2 ชั่วคราว
+// ทุกคำตอบมี nonce ถัดไป ระยะ/Power/อันดับคำนวณที่ Server เท่านั้น
 const crypto = require('node:crypto');
 const {
-  createApp, finalize, listen, db, getStore, keys: K, raid: R, requireAuth,
-  intField, HttpError, config, log, SKILLS, BUFF_SKILLS,
+  createApp, finalize, listen, db, getStore, keys: K, raid: R, race, requireAuth,
+  intField, HttpError, config, log, SKILLS,
 } = require('@ar-raid/shared');
 
 const G = config.game;
-const SKILL_DAMAGE = { critical: G.criticalDamage, ultimate: G.ultimateDamage }; // สกิลดาเมจก้อนเดียว
-// สกิลบัฟ: bonus = ตัวคูณ - 1 (บวกกับบัฟอื่น ไม่คูณกัน) เช่น overdrive x3 → bonus 2
-const BUFF = {
-  overdrive: { bonus: G.overdriveMult - 1, sec: G.overdriveSec },
-  rally: { bonus: G.rallyMult - 1, sec: G.rallySec },
+const MAX_EVENTS = 10; // ขวดที่แตะได้ใน 1 ชุด (ขวดห่างกัน ~2.5 วิ ส่งทุก 1 วิ จึงเกินนี้ไม่ได้ถ้าเป็นคน)
+const RULES = {
+  tapCm: G.tapCm, jumpCm: G.jumpCm, sendEveryMs: G.tapSendEveryMs, maxTapsPerRequest: G.maxTapsPerRequest,
+  maxTapsPerSec: G.maxTapsPerSec, maxJumpsPerSec: G.maxJumpsPerSec,
+  powerStart: G.powerStart, powerMax: G.powerMax, powerStep: G.powerStep, maxSpeedMult: G.maxSpeedMult,
+  powerX2Mult: G.powerX2Mult, powerX2Sec: G.powerX2Sec,
+  bottleTravelMs: G.bottleTravelMs, bottleEffect: race.BOTTLE_EFFECT,
 };
 
-// ค่าบัฟใน Redis คือ "โบนัส:หมดเวลา(ms)" คืนโบนัสถ้ายังไม่หมดอายุ
-const buffBonus = (v) => {
-  if (!v) return 0;
-  const [bonus, until] = String(v).split(':').map(Number);
-  return until > Date.now() ? bonus : 0;
-};
-
-// ---------- Damage log: รวมแล้ว insert เป็นชุดทุก 1 วินาที เพื่อไม่ให้ PostgreSQL รับโหลดหนัก ----------
+// ---------- Log: รวมแล้ว insert เป็นชุดทุก 1 วินาที เพื่อไม่ให้ PostgreSQL รับโหลดหนัก ----------
+// kind: run/jump (damage = ซม.ที่ได้), water/empty/beer (แตะขวด), power (ใช้สกิล), finish (damage = เวลาแข่งที่ถึง ms)
 let buffer = [];
 async function flushLogs() {
   if (!buffer.length) return;
@@ -47,6 +45,9 @@ async function flushLogs() {
     if (buffer.length < 50000) buffer = rows.concat(buffer); // ลองใหม่รอบหน้า
   }
 }
+const logRow = (raid, user, kind, hits, damage) => {
+  buffer.push({ raidId: raid.raidId, empId: user.id, name: user.name, kind, hits, damage: Math.max(0, Math.round(damage)), at: new Date() });
+};
 
 async function flag(raidId, user, reason, meta) {
   const empId = user.id;
@@ -63,13 +64,15 @@ async function flag(raidId, user, reason, meta) {
 async function activeRaidOrThrow() {
   const raid = await R.getCurrentRaid();
   if (!R.isActive(raid)) {
-    throw new HttpError(409, 'raid_not_active', raid?.status === 'victory' ? 'บอสถูกปราบแล้ว!' : 'ยังไม่ได้อยู่ในช่วงต่อสู้', { status: raid?.status || 'idle' });
+    const ended = raid?.status === 'finished' || raid?.status === 'stopped';
+    throw new HttpError(409, 'raid_not_active', ended ? 'การแข่งรอบนี้จบแล้ว' : 'การแข่งยังไม่เริ่ม', { status: raid?.status || 'idle' });
   }
   return raid;
 }
 
+const newNonce = () => crypto.randomBytes(16).toString('base64url');
 async function issueNonce(raidId, empId) {
-  const nonce = crypto.randomBytes(16).toString('base64url');
+  const nonce = newNonce();
   await getStore().set(K.nonce(raidId, empId), nonce, { ex: G.nonceTtlSec });
   return nonce;
 }
@@ -79,22 +82,32 @@ async function consumeNonce(raid, user, nonce) {
   const expected = await getStore().getDel(K.nonce(raid.raidId, user.id));
   if (!expected || expected !== nonce) {
     await flag(raid.raidId, user, 'bad_nonce', { hadNonce: !!expected });
-    throw new HttpError(409, 'bad_nonce', 'เซสชันโจมตีไม่ถูกต้อง กรุณาเริ่มใหม่', { resync: true });
+    throw new HttpError(409, 'bad_nonce', 'เซสชันไม่ถูกต้อง กรุณาเริ่มใหม่', { resync: true });
   }
 }
 
-async function hit(raid, user, kind, hits, damage) {
+async function rankOf(raidId, empId, finished) {
   const store = getStore();
-  const { hp, applied } = await store.applyDamage(K.hp(raid.raidId), K.top(raid.raidId), damage, String(user.id));
-  if (hp < 0) throw new HttpError(409, 'raid_not_active', 'ไม่พบการต่อสู้');
-  if (applied > 0) buffer.push({ raidId: raid.raidId, empId: user.id, name: user.name, kind, hits, damage: applied, at: new Date() });
-  if (hp === 0 && applied > 0) {
-    // คำขอที่ทำให้ HP เหลือ 0 มีได้แค่คำขอเดียว (atomic) คนนั้นคือผู้ปิดเกม
-    await store.publish(K.CHANNEL, { type: 'last_hit', raidId: raid.raidId, empId: user.id, name: user.name });
-    await flushLogs();
-    await R.endRaid(raid.raidId, 'victory');
-  }
-  return { hp, applied };
+  const r = finished ? await store.zRank(K.finish(raidId), empId) : await store.zRevRank(K.dist(raidId), empId);
+  return r === null ? null : Number(r) + 1;
+}
+
+// คำตอบของ tap.lua: { 'ok', accTaps, accJumps, gained, distanceCm, power, buffUntil, finishMs, newFinish, rank, finishers, items, flags, bottles, mult×100 }
+function parseTap(r) {
+  const items = r[11] ? String(r[11]).split(',').map((s) => {
+    const [id, ok, a, b] = s.split('|');
+    return ok === '1' ? { id: Number(id), ok: true, type: a, delta: Number(b) } : { id: Number(id), ok: false, reason: a };
+  }) : [];
+  const bottles = r[13] ? String(r[13]).split(',').map((s) => {
+    const i = s.lastIndexOf(':');
+    return race.parseBottle(s.slice(0, i), s.slice(i + 1));
+  }) : [];
+  return {
+    accTaps: Number(r[1]), accJumps: Number(r[2]), gained: Number(r[3]), distanceCm: Number(r[4]), power: Number(r[5]),
+    buffUntil: Number(r[6]), finishMs: Number(r[7]) >= 0 ? Number(r[7]) : null, newFinish: Number(r[8]) === 1,
+    rank: Number(r[9]) || null, finishers: Number(r[10]), items, flags: r[12] ? String(r[12]).split(',') : [], bottles,
+    mult: Number(r[14]) / 100,
+  };
 }
 
 function buildApp() {
@@ -102,48 +115,103 @@ function buildApp() {
 
   app.post('/api/attack/session', requireAuth(), async (req, res) => {
     const raid = await activeRaidOrThrow();
-    await getStore().hSet(K.names(raid.raidId), req.user.id, req.user.name);
-    await getStore().del(K.lastTap(raid.raidId, req.user.id));
+    const store = getStore();
+    const id = req.user.id;
+    const pKey = K.player(raid.raidId, id);
+    await store.hSet(K.names(raid.raidId), id, req.user.name);
+    const [powerRaw] = await store.hmGet(pKey, ['power']);
+    if (powerRaw === null) await store.hSet(pKey, 'power', String(G.powerStart));
+    await store.hDel(pKey, 'last'); // เริ่มนับเพดานกดใหม่จากตอนนี้
+    await store.expire(pKey, G.stateTtlSec);
+    await store.zAdd(K.dist(raid.raidId), 0, id, { nx: true }); // ให้ขึ้นในรายชื่อผู้แข่งตั้งแต่เข้ามา
+    const now = Date.now();
+    const nowRace = race.raceMs(raid, now);
+    const [buffRaw, distanceCm, finishMs, bottles] = await Promise.all([
+      store.get(K.buff(raid.raidId, id)), store.zScore(K.dist(raid.raidId), id), store.zScore(K.finish(raid.raidId), id),
+      race.bottleWindow(raid.raidId, nowRace),
+    ]);
+    const buffUntil = Number(buffRaw) > now ? Number(buffRaw) : 0;
     res.json({
-      nonce: await issueNonce(raid.raidId, req.user.id),
+      nonce: await issueNonce(raid.raidId, id),
       raidId: raid.raidId,
+      trackName: raid.name,
+      trackM: raid.trackM,
+      durationMs: raid.durationMs,
       endsAt: raid.endsAt,
-      tap: { damage: G.tapDamage, sendEveryMs: G.tapSendEveryMs, maxTapsPerRequest: G.maxTapsPerRequest },
-      skills: SKILL_DAMAGE,
-      buffs: BUFF,
+      serverNow: now,
+      raceMs: nowRace,
+      rules: RULES,
+      state: {
+        distanceCm: Number(distanceCm) || 0, power: powerRaw === null ? G.powerStart : Number(powerRaw),
+        buffUntil, finishMs, finished: finishMs !== null, rank: await rankOf(raid.raidId, id, finishMs !== null),
+      },
+      bottles,
     });
   });
 
   app.post('/api/attack/tap', requireAuth(), async (req, res) => {
     const raid = await activeRaidOrThrow();
-    await consumeNonce(raid, req.user, req.body?.nonce);
-    const taps = intField(req.body?.taps, 'taps', { min: 1, max: 1000 });
-    const store = getStore();
+    const nonce = req.body?.nonce;
+    if (typeof nonce !== 'string' || nonce.length > 64) throw new HttpError(400, 'invalid_input', 'nonce ไม่ถูกต้อง');
+    const taps = intField(req.body?.taps ?? 0, 'taps', { min: 0, max: 1000 });
+    const jumps = intField(req.body?.jumps ?? 0, 'jumps', { min: 0, max: 1000 });
+    const events = req.body?.events ?? [];
+    if (!Array.isArray(events) || events.length > MAX_EVENTS) throw new HttpError(400, 'invalid_input', `events ต้องเป็นรายการไม่เกิน ${MAX_EVENTS} ข้อ`);
+    const evArgs = events.flatMap((ev, i) => {
+      if (!ev || ev.type !== 'collect') throw new HttpError(400, 'invalid_input', `events[${i}] ไม่ถูกต้อง`);
+      const bid = intField(ev.id, `events[${i}].id`, { min: 1, max: 100000 });
+      const t = Number.isFinite(ev.t) ? Math.round(ev.t) : -1; // -1 = ใช้เวลาปัจจุบันของ Server
+      return [bid, t < 0 ? '' : t];
+    });
 
-    // จำกัดจำนวนแตะตามเวลาที่ผ่านไปจริง (คนแตะได้ไม่เกิน MAX_TAPS_PER_SEC)
+    const id = req.user.id;
     const now = Date.now();
-    const lastKey = K.lastTap(raid.raidId, req.user.id);
-    const last = Number(await store.get(lastKey)) || now - 1000;
-    const elapsed = Math.min(Math.max(now - last, 0), 2000);
-    const humanMax = Math.ceil((elapsed / 1000) * G.maxTapsPerSec);
-    const accepted = Math.min(taps, humanMax, G.maxTapsPerRequest);
-    await store.set(lastKey, String(now), { ex: 3600 });
-    if (taps > humanMax + 3 || taps > G.maxTapsPerRequest) {
-      await flag(raid.raidId, req.user, 'tap_rate_exceeded', { taps, humanMax, elapsed });
+    const nowRace = race.raceMs(raid, now);
+    const nextNonce = newNonce();
+    const raw = await getStore().runLua('tap', [
+      K.nonce(raid.raidId, id), K.player(raid.raidId, id), K.buff(raid.raidId, id), K.bottles(raid.raidId),
+      K.got(raid.raidId, id), K.dist(raid.raidId), K.finish(raid.raidId),
+    ], [
+      nonce, nextNonce, G.nonceTtlSec, now, nowRace, taps, jumps, raid.trackM * 100, G.stateTtlSec,
+      G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
+      G.powerStart, G.powerMax, G.powerStep, G.maxSpeedMult, G.powerX2Mult, G.bottleTravelMs, G.bottleToleranceMs,
+      G.bottleLookaheadMs, id, events.length, ...evArgs,
+    ]);
+    if (raw[0] === 'bad_nonce') {
+      await flag(raid.raidId, req.user, 'bad_nonce', { hadNonce: Number(raw[1]) === 1 });
+      throw new HttpError(409, 'bad_nonce', 'เซสชันไม่ถูกต้อง กรุณาเริ่มใหม่', { resync: true });
     }
+    const r = parseTap(raw);
+    for (const reason of r.flags) await flag(raid.raidId, req.user, reason, { taps, jumps, events: events.length, nowRace });
 
-    // ตัวคูณจากบัฟ (ทีม + ส่วนตัว) อ่านครั้งเดียวด้วย MGET ตัวคูณคำนวณที่ Server เท่านั้น
-    let mult = 1;
-    if (accepted > 0) {
-      const [team, self] = await store.mGet([K.buffTeam(raid.raidId), K.buffSelf(raid.raidId, req.user.id)]);
-      mult += buffBonus(team) + buffBonus(self);
+    // log (batch): ระยะแยกตามปุ่ม, การแตะขวดที่มีผล, เส้นชัย
+    const baseCm = r.accTaps * G.tapCm + r.accJumps * G.jumpCm;
+    if (r.gained > 0 && baseCm > 0) {
+      // ปัดส่วนวิ่งเป็นจำนวนเต็ม แล้วให้ส่วนกระโดด = ที่เหลือ ผลรวมใน log จึงเท่ากับ gained พอดี
+      const runCm = r.accJumps ? Math.round((r.gained * r.accTaps * G.tapCm) / baseCm) : r.gained;
+      if (r.accTaps) logRow(raid, req.user, 'run', r.accTaps, runCm);
+      if (r.accJumps) logRow(raid, req.user, 'jump', r.accJumps, r.gained - runCm);
     }
-    const result = accepted > 0
-      ? await hit(raid, req.user, 'tap', accepted, accepted * G.tapDamage * mult)
-      : { hp: Number(await store.get(K.hp(raid.raidId))), applied: 0 };
+    for (const it of r.items) if (it.ok) logRow(raid, req.user, it.type, 1, 0);
+
+    let ended = false;
+    if (r.newFinish) {
+      logRow(raid, req.user, 'finish', 1, r.finishMs);
+      await getStore().publish(K.CHANNEL, { type: 'finish', raidId: raid.raidId, empId: id, name: req.user.name, rank: r.rank, timeMs: r.finishMs });
+      if (r.finishers >= G.finishersToEnd) {
+        await flushLogs();
+        ended = await R.endRaid(raid.raidId, 'finished');
+      }
+    }
+    if (ended) await getStore().del(K.nonce(raid.raidId, id));
+
     res.json({
-      nonce: result.hp > 0 ? await issueNonce(raid.raidId, req.user.id) : null,
-      accepted, damage: result.applied, hp: Math.max(0, result.hp), mult,
+      nonce: ended ? null : nextNonce,
+      accepted: { taps: r.accTaps, jumps: r.accJumps },
+      gainedCm: r.gained, distanceCm: r.distanceCm, power: r.power, mult: r.mult,
+      buffUntil: r.buffUntil > now ? r.buffUntil : 0, items: r.items,
+      finished: r.finishMs !== null, finishMs: r.finishMs, rank: r.rank,
+      serverNow: now, raceMs: nowRace, bottles: r.bottles,
     });
   });
 
@@ -153,53 +221,20 @@ function buildApp() {
     const skill = req.body?.skill;
     if (!SKILLS.includes(skill)) throw new HttpError(400, 'invalid_input', 'สกิลไม่ถูกต้อง');
     const store = getStore();
-    const buffSkill = BUFF_SKILLS.includes(skill);
-    const retry = async (status, code, message, extra) => {
-      throw new HttpError(status, code, message, { ...extra, nonce: await issueNonce(raid.raidId, req.user.id) });
-    };
+    const id = req.user.id;
 
-    // Rally: เปิดได้ทีละครั้งทั้งรอบ (cooldown) เช็คก่อนใช้ charge เพื่อไม่ให้ charge หายฟรี
-    let cooldownUntil = 0;
-    if (skill === 'rally') {
-      if (!(await store.set(K.rallyCooldown(raid.raidId), '1', { nx: true, ex: G.rallyCooldownSec }))) {
-        await retry(409, 'rally_cooldown', 'Rally ใช้ซ้ำไม่ได้ในช่วงพักสกิล', { retryAfterSec: G.rallyCooldownSec });
-      }
-      cooldownUntil = Date.now() + G.rallyCooldownSec * 1000;
-    }
-
-    const charged = await store.getDel(K.charge(raid.raidId, req.user.id, skill));
+    const charged = await store.getDel(K.charge(raid.raidId, id, skill));
     if (!charged) {
-      if (skill === 'rally') await store.del(K.rallyCooldown(raid.raidId)); // ไม่ได้ใช้จริง ปล่อย cooldown คืน
       await flag(raid.raidId, req.user, 'skill_without_charge', { skill });
-      await retry(403, 'no_charge', 'ยังไม่ได้ชาร์จสกิลนี้ ตอบควิซให้ถูกก่อน');
+      throw new HttpError(403, 'no_charge', 'ยังไม่ได้ชาร์จ Power x2 ตอบควิซให้ถูกก่อน', { nonce: await issueNonce(raid.raidId, id) });
     }
 
-    if (!buffSkill) {
-      const result = await hit(raid, req.user, skill, 1, SKILL_DAMAGE[skill]);
-      if (result.applied > 0) {
-        await store.publish(K.CHANNEL, { type: 'skill', raidId: raid.raidId, empId: req.user.id, name: req.user.name, skill, damage: result.applied });
-      }
-      return res.json({
-        nonce: result.hp > 0 ? await issueNonce(raid.raidId, req.user.id) : null,
-        skill, damage: result.applied, hp: Math.max(0, result.hp),
-      });
-    }
-
-    // สกิลบัฟ: เก็บใน Redis ด้วย TTL (ห้ามเก็บใน process) แล้วแจ้งจอทีวี/ผู้เล่นคนอื่น
-    const { bonus, sec } = BUFF[skill];
-    const until = Date.now() + sec * 1000;
-    const key = skill === 'rally' ? K.buffTeam(raid.raidId) : K.buffSelf(raid.raidId, req.user.id);
-    await store.set(key, `${bonus}:${until}`, { ex: sec });
-    buffer.push({ raidId: raid.raidId, empId: req.user.id, name: req.user.name, kind: skill, hits: 1, damage: 0, at: new Date() }); // นับจำนวนครั้งที่ใช้
-    await store.publish(K.CHANNEL, {
-      type: 'skill', raidId: raid.raidId, empId: req.user.id, name: req.user.name, skill, damage: 0,
-      mult: bonus + 1, until, ...(skill === 'rally' ? { cooldownUntil } : {}),
-    });
-    res.json({
-      nonce: await issueNonce(raid.raidId, req.user.id),
-      skill, damage: 0, hp: Math.max(0, Number(await store.get(K.hp(raid.raidId))) || 0),
-      mult: bonus + 1, until, ...(skill === 'rally' ? { cooldownUntil } : {}),
-    });
+    // Power x2 เก็บใน Redis ด้วย TTL (ห้ามเก็บใน process) ใช้ซ้ำขณะยังทำงานอยู่ = เริ่มนับเวลาใหม่ (ไม่ซ้อนตัวคูณ)
+    const until = Date.now() + G.powerX2Sec * 1000;
+    await store.set(K.buff(raid.raidId, id), String(until), { ex: G.powerX2Sec });
+    logRow(raid, req.user, 'power', 1, 0);
+    await store.publish(K.CHANNEL, { type: 'power_x2', raidId: raid.raidId, empId: id, name: req.user.name, skill, mult: G.powerX2Mult, until });
+    res.json({ nonce: await issueNonce(raid.raidId, id), skill, mult: G.powerX2Mult, buffUntil: until });
   });
 
   return finalize(app);

@@ -1,24 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import { api, ApiError, fmt, fmtTime, session, type User } from '../api';
-import { AttackClient } from '../attackClient';
+import { api, ApiError, fmtTime, session, type User } from '../api';
+import { RunClient, type RunState } from '../runClient';
 import { GameAudio } from '../audio';
-import { SKILLS, SKILL_HINT, SKILL_LABEL, type Skill } from '../skills';
-import { BossStage, type StageMode } from '../ar/BossStage';
-import { useNow, useRaidStatus, type RaidEvent } from '../useRaidStatus';
+import { BOTTLE_LABEL, SKILL_HINT, SKILL_LABEL, type Skill } from '../skills';
+import { RunStage, type StageMode } from '../ar/RunStage';
+import { fmtRace, useNow, useRaidStatus, type PodiumEntry, type RaceEvent } from '../useRaidStatus';
 import Login from './Login';
 
-interface BossInfo {
+interface TrackInfo {
   status: string; active: boolean; raidId?: number; name?: string; description?: string;
-  maxHp?: number; hp?: number; endsAt?: number; modelUrl?: string; mindUrl?: string; rewardText?: string;
+  trackM?: number; durationMs?: number; rewardText?: string;
 }
 interface Quiz { quizId: number; question: string; choices: string[]; skill: Skill; answerWithinSec: number }
 interface Floater { id: number; x: number; y: number; text: string; cls: string }
 
 // มือถือ: เปิดเอฟเฟกต์ ปิดเพลงพื้นหลังเป็นค่าเริ่มต้น (คนเกือบ 300 คนอยู่ห้องเดียวกัน) เพลงหลักเล่นที่จอทีวี
-const audio = new GameAudio('raid.audio.play', { sfx: true, music: false });
-
-interface Buff { until: number; mult: number } // เวลาของ Server (ms)
-const NO_BUFF: Buff = { until: 0, mult: 0 };
+const audio = new GameAudio('run.audio.play', { sfx: true, music: false });
+const BOTTLE_ICON = { water: '💧', empty: '🫙', beer: '🍺' } as const;
 
 export default function Play() {
   const [user, setUser] = useState<User | null>(() => session.get('player')?.user ?? null);
@@ -28,126 +26,125 @@ export default function Play() {
 
 function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
   const token = session.get('player')?.token ?? '';
-  const [boss, setBoss] = useState<BossInfo | null>(null);
-  const [phase, setPhase] = useState<'lobby' | 'starting' | 'playing' | 'ended'>('lobby');
+  const [track, setTrack] = useState<TrackInfo | null>(null);
+  const [phase, setPhase] = useState<'lobby' | 'starting' | 'playing'>('lobby');
   const [mode, setMode] = useState<StageMode>('camera');
-  const [found, setFound] = useState(false);
-  const [hp, setHp] = useState<number | null>(null);
-  const [myDamage, setMyDamage] = useState(0);
-  const [endStatus, setEndStatus] = useState<string>('');
-  const [toast, setToast] = useState<string>('');
+  const [state, setState] = useState<RunState | null>(null);
+  const [ended, setEnded] = useState<{ status: string; podium: PodiumEntry[] } | null>(null);
+  const [toast, setToast] = useState('');
   const [feed, setFeed] = useState<string[]>([]);
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [quizResult, setQuizResult] = useState<{ correct: boolean; correctIndex: number; picked: number } | null>(null);
   const [quizCooldownUntil, setQuizCooldownUntil] = useState(0);
-  const [charges, setCharges] = useState<Record<Skill, number>>({ critical: 0, ultimate: 0, overdrive: 0, rally: 0 }); // หมดอายุ (ms)
-  const [buffs, setBuffs] = useState<{ overdrive: Buff; rally: Buff }>({ overdrive: NO_BUFF, rally: NO_BUFF });
-  const [rallyCdUntil, setRallyCdUntil] = useState(0); // Rally ใช้ซ้ำได้เมื่อไหร่ (เวลาของ Server)
+  const [chargeUntil, setChargeUntil] = useState(0); // Power ×2 ชาร์จแล้ว ใช้ได้ถึง (เวลาเครื่อง)
   const [stageError, setStageError] = useState('');
   const [audioPrefs, setAudioPrefs] = useState(audio.prefs);
+  const [pressed, setPressed] = useState<'run' | 'jump' | null>(null);
 
   const stageEl = useRef<HTMLDivElement>(null);
-  const stage = useRef<BossStage | null>(null);
-  const client = useRef<AttackClient | null>(null);
+  const stage = useRef<RunStage | null>(null);
+  const client = useRef<RunClient | null>(null);
   const floaterId = useRef(0);
-  const now = useNow(250);
-  const clockOffsetRef = useRef(0);
+  const now = useNow(100);
 
   const showToast = useCallback((t: string) => {
     setToast(t);
     setTimeout(() => setToast((cur) => (cur === t ? '' : cur)), 2500);
   }, []);
 
-  const loadBoss = useCallback(async () => {
+  const float = useCallback((x: number, y: number, text: string, cls = '', ms = 800) => {
+    const id = ++floaterId.current;
+    setFloaters((f) => [...f.slice(-15), { id, x, y, text, cls }]);
+    setTimeout(() => setFloaters((f) => f.filter((v) => v.id !== id)), ms);
+  }, []);
+
+  const loadTrack = useCallback(async () => {
     try {
-      const b = await api<BossInfo>('/api/boss/current', { as: 'player' });
-      setBoss(b);
-      setHp(b.hp ?? null);
-      if (b.status === 'victory' || b.status === 'failed' || b.status === 'stopped') {
-        setEndStatus(b.status);
-      }
+      const t = await api<TrackInfo>('/api/boss/current', { as: 'player' });
+      setTrack(t);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onLogout();
     }
   }, [onLogout]);
-
-  useEffect(() => { void loadBoss(); }, [loadBoss]);
+  useEffect(() => { void loadTrack(); }, [loadTrack]);
 
   const stopGame = useCallback(() => {
     client.current?.stop();
     client.current = null;
     stage.current?.dispose();
     stage.current = null;
-    setFound(false);
   }, []);
   useEffect(() => stopGame, [stopGame]);
 
-  const onEvent = useCallback((e: RaidEvent) => {
-    if (e.type === 'raid_start') {
-      setEndStatus(''); setMyDamage(0); setPhase('lobby'); stopGame(); void loadBoss();
-      showToast(`⚔️ ${e.bossName} ปรากฏตัวแล้ว!`);
-    } else if (e.type === 'skill') {
-      const label = SKILL_LABEL[e.skill];
-      const text = e.damage > 0 ? `${e.name} ใช้ ${label} −${fmt(e.damage)}`
-        : e.skill === 'rally' ? `${e.name} ใช้ ${label} ทั้งทีมแตะแรงขึ้น ×${e.mult}` : `${e.name} ใช้ ${label} ×${e.mult}`;
-      setFeed((f) => [text, ...f].slice(0, 3));
-      if (e.skill === 'rally' && e.until) {
-        setBuffs((b) => ({ ...b, rally: { until: e.until!, mult: e.mult ?? 0 } }));
-        if (e.cooldownUntil) setRallyCdUntil(e.cooldownUntil);
-        if (e.empId !== user.id) stage.current?.hit('rally');
-      } else if (e.skill === 'overdrive' && e.empId === user.id && e.until) {
-        setBuffs((b) => ({ ...b, overdrive: { until: e.until!, mult: e.mult ?? 0 } }));
-      }
-    } else if (e.type === 'raid_pause' || e.type === 'raid_resume') {
-      void loadBoss(); // อัปเดต active (คนที่ยังอยู่ lobby จะกดเริ่มได้เมื่อดำเนินการต่อ)
-      if (e.type === 'raid_pause') audio.music(null);
-      else showToast('▶ ดำเนินการต่อ! กลับมาสู้กันต่อ');
-    } else if (e.type === 'last_hit') {
-      setFeed((f) => [`🏆 ${e.name} ปิดฉากบอส!`, ...f].slice(0, 3));
-    } else if (e.type === 'raid_end') {
-      setEndStatus(e.status); setHp(e.hp); setPhase('ended');
-      audio.play(e.status === 'victory' ? 'victory' : 'fail', 0.8);
-      audio.music(null);
-      client.current?.stop();
-      if (e.status === 'victory') stage.current?.setDefeated();
-    }
-  }, [loadBoss, showToast, stopGame, user.id]);
-
-  const { snap, connected, clockOffset } = useRaidStatus(`token=${encodeURIComponent(token)}`, onEvent);
-  clockOffsetRef.current = clockOffset;
-  useEffect(() => { if (snap?.hp !== undefined && snap.raidId === boss?.raidId) setHp(snap.hp); }, [snap, boss?.raidId]);
-  // คนที่เข้ามาตอน Rally กำลังทำงาน ให้เห็นบัฟด้วย
+  // วาดฉากทุกเฟรม: ระยะที่แสดง + ขวดที่รู้จัก
   useEffect(() => {
-    const u = snap?.rallyUntil;
-    if (u) setBuffs((b) => (b.rally.until >= u ? b : { ...b, rally: { until: u, mult: b.rally.mult } }));
-  }, [snap?.rallyUntil]);
+    if (phase !== 'playing') return;
+    let raf = 0;
+    const loop = () => {
+      const c = client.current, s = stage.current;
+      if (c && s) {
+        s.setDistance(c.displayCm() / 100);
+        s.setPower(c.predictedPower(), c.state.buffUntil > c.serverNow());
+        s.syncBottles([...c.bottles.values()], c.taken);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]);
+
+  const onEvent = useCallback((e: RaceEvent) => {
+    if (e.type === 'race_start') {
+      setEnded(null); setState(null); setChargeUntil(0); setFeed([]); setPhase('lobby'); stopGame(); void loadTrack();
+      showToast(`🏁 เปิดสนาม ${e.trackName} แล้ว!`);
+    } else if (e.type === 'finish') {
+      setFeed((f) => [`🏁 ${e.name} เข้าเส้นชัยอันดับ ${e.rank} (${fmtRace(e.timeMs)})`, ...f].slice(0, 3));
+    } else if (e.type === 'raid_pause') {
+      client.current?.setRunning(false);
+      void loadTrack();
+    } else if (e.type === 'raid_resume') {
+      client.current?.setRunning(true);
+      void loadTrack();
+      showToast('▶ แข่งต่อ!');
+    } else if (e.type === 'race_end') {
+      setEnded({ status: e.status, podium: e.podium });
+      const mine = e.podium.find((p) => p.id === user.id);
+      audio.play(mine ? 'victory' : 'fail', 0.8);
+      audio.music(null);
+      stopGame();
+      setPhase('lobby');
+    }
+  }, [loadTrack, showToast, stopGame, user.id]);
+
+  const { snap, connected } = useRaidStatus(`token=${encodeURIComponent(token)}`, onEvent);
 
   async function startGame(m: StageMode) {
-    if (!boss?.active || !stageEl.current) return;
+    if (!track?.active || !stageEl.current) return;
     void audio.unlock(); // ต้องเรียกตอนผู้ใช้กดปุ่ม ไม่งั้นเบราว์เซอร์ไม่ให้เล่นเสียง
     setMode(m);
     setStageError('');
     setPhase('starting');
     try {
-      stage.current = await BossStage.create(stageEl.current, {
-        mode: m, modelUrl: boss.modelUrl!, mindUrl: boss.mindUrl!,
-        onTargetFound: () => setFound(true),
-        onTargetLost: () => setFound(false),
-      });
-      const c = new AttackClient({
-        onHit: (r) => {
-          setHp(r.hp);
-          setMyDamage((d) => d + r.damage);
-          if (r.kind !== 'tap') { stage.current?.hit(r.kind); audio.play(r.kind); }
+      stage.current = await RunStage.create(stageEl.current, m);
+      const c = new RunClient({
+        onState: setState,
+        onItems: (items) => {
+          for (const it of items) if (!it.ok && it.reason === 'missed') float(innerWidth / 2, innerHeight * 0.45, 'ไม่ทัน', 'miss');
         },
-        onEnded: (reason) => { if (reason === 'logged_out') onLogout(); else void loadBoss(); },
+        onFinish: (s) => {
+          audio.play('victory', 0.9);
+          navigator.vibrate?.([60, 40, 120]);
+          showToast(`🏁 ถึงเส้นชัย! อันดับ ${s.rank ?? '-'} เวลา ${fmtRace(s.finishMs ?? 0)}`);
+        },
+        onEnded: (reason) => { if (reason === 'logged_out') onLogout(); else void loadTrack(); },
         onError: showToast,
-        onRallyCooldown: (sec) => setRallyCdUntil(Date.now() + clockOffsetRef.current + sec * 1000),
       });
       await c.start();
+      stage.current.configure({ raceNow: () => c.raceNow(), travelMs: c.rules.bottleTravelMs, trackM: c.trackM });
       client.current = c;
       setPhase('playing');
+      audio.play('ready');
       audio.music('main');
     } catch (err) {
       stopGame();
@@ -165,22 +162,37 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
     if (k === 'music' && audio.prefs.music && phase === 'playing') audio.music('main');
   }
 
-  function onTap(e: PointerEvent<HTMLDivElement>) {
-    if (phase !== 'playing' || !found || !client.current) return;
-    client.current.tap();
-    stage.current?.hit('tap');
-    audio.play('tap', 0.5, 0.9 + Math.random() * 0.3);
-    navigator.vibrate?.(8);
-    const id = ++floaterId.current;
-    const m = client.current?.mult ?? 1;
-    setFloaters((f) => [...f.slice(-15), { id, x: e.clientX, y: e.clientY, text: `-${(client.current?.tapDamage ?? 10) * m}`, cls: m > 1 ? 'buffed' : '' }]);
-    setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 700);
+  function press(kind: 'run' | 'jump', e: PointerEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    const c = client.current;
+    if (!c) return;
+    if (kind === 'run') c.run(); else { c.jump(); stage.current?.jump(); }
+    setPressed(kind);
+    // เสียงก้าว (เบา) / กระโดด (สูงกว่า)
+    audio.play('tap', kind === 'jump' ? 0.45 : 0.3, kind === 'jump' ? 1.5 : 0.85 + Math.random() * 0.2);
+    navigator.vibrate?.(6);
   }
 
-  async function openQuiz(skill: Skill) {
+  // แตะบนฉาก: เก็บขวดที่อยู่ใกล้จุดแตะ (Server ตรวจซ้ำว่าขวดอยู่บนจอจริงตามเวลาแข่ง)
+  function onStageTap(e: PointerEvent<HTMLDivElement>) {
+    const c = client.current, s = stage.current;
+    if (!c || !s) return;
+    const b = s.pick(e.clientX, e.clientY);
+    if (!b) return;
+    const delta = c.collect(b);
+    if (delta === null) return;
+    s.collected(b.id);
+    const good = delta > 0;
+    float(e.clientX, e.clientY, `${BOTTLE_ICON[b.type]} Power ${good ? '+' : ''}${delta}`, good ? 'good' : 'bad');
+    audio.play(good ? 'right' : 'wrong', 0.7);
+    navigator.vibrate?.(good ? 15 : [30, 30, 30]);
+    if (!good) showToast(`โดน${BOTTLE_LABEL[b.type]}! ช้าลง`);
+  }
+
+  async function openQuiz() {
     try {
       setQuizResult(null);
-      setQuiz(await api<Quiz>(`/api/boss/quiz?skill=${skill}`, { as: 'player' }));
+      setQuiz(await api<Quiz>('/api/boss/quiz?skill=power', { as: 'player' }));
       audio.play('quiz');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'quiz_cooldown') {
@@ -193,130 +205,145 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
   async function answer(i: number) {
     if (!quiz || quizResult) return;
     try {
-      const r = await api<{ correct: boolean; correctIndex: number; skill: Skill; chargeTtlSec: number }>(
+      const r = await api<{ correct: boolean; correctIndex: number; chargeTtlSec: number }>(
         '/api/boss/quiz/answer', { body: { quizId: quiz.quizId, answerIndex: i }, as: 'player' });
       setQuizResult({ correct: r.correct, correctIndex: r.correctIndex, picked: i });
       audio.play(r.correct ? 'right' : 'wrong');
       setQuizCooldownUntil(Date.now() + 15000);
-      if (r.correct) setCharges((c) => ({ ...c, [r.skill]: Date.now() + r.chargeTtlSec * 1000 }));
-      setTimeout(() => { setQuiz(null); setQuizResult(null); }, r.correct ? 1200 : 2000);
+      if (r.correct) setChargeUntil(Date.now() + r.chargeTtlSec * 1000);
+      setTimeout(() => { setQuiz(null); setQuizResult(null); }, r.correct ? 1000 : 2000);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'ส่งคำตอบไม่สำเร็จ');
       setQuiz(null);
     }
   }
 
-  async function fireSkill(s: Skill) {
-    if (!client.current || charges[s] < Date.now()) return;
-    const prev = charges[s];
-    setCharges((c) => ({ ...c, [s]: 0 }));
-    const r = await client.current.useSkill(s);
-    // Rally ติด cooldown: Server เก็บ charge ไว้ให้ ไม่ต้องให้ผู้เล่นตอบควิซใหม่
-    if (!r && s === 'rally') setCharges((c) => (c.rally ? c : { ...c, rally: prev }));
+  async function firePower() {
+    const c = client.current;
+    if (!c || chargeUntil < Date.now()) return;
+    setChargeUntil(0);
+    const r = await c.useSkill('power');
     if (r) {
-      if (s === 'overdrive' && r.until) setBuffs((b) => ({ ...b, overdrive: { until: r.until!, mult: r.mult ?? 0 } }));
-      if (s === 'rally' && r.until) {
-        setBuffs((b) => ({ ...b, rally: { until: r.until!, mult: r.mult ?? 0 } }));
-        if (r.cooldownUntil) setRallyCdUntil(r.cooldownUntil);
-      }
-      const id = ++floaterId.current;
-      setFloaters((f) => [...f, { id, x: innerWidth / 2, y: innerHeight * 0.4, text: SKILL_LABEL[s], cls: `skill ${s}` }]);
-      setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 1400);
+      stage.current?.powerFx();
+      audio.play('overdrive');
+      float(innerWidth / 2, innerHeight * 0.35, `⚡ ×${r.mult}`, 'skill', 1400);
     }
   }
 
-  const maxHp = boss?.maxHp ?? snap?.maxHp ?? 1;
-  const curHp = hp ?? maxHp;
-  const pct = Math.max(0, Math.min(100, (curHp / maxHp) * 100));
+  const c = client.current;
+  const trackM = c?.trackM || snap?.trackM || track?.trackM || 0;
+  const distM = c ? c.displayCm() / 100 : (state?.distanceCm ?? 0) / 100;
+  const pct = trackM ? Math.min(100, (distM / trackM) * 100) : 0;
   const paused = snap?.status === 'paused';
-  const endsAt = snap?.endsAt ?? boss?.endsAt;
-  const remaining = paused ? (snap?.remainingMs ?? 0) : endsAt ? endsAt - (now + clockOffset) : 0;
-  const myRank = snap?.top?.find((t) => t.empId === user.id)?.rank;
+  const durationMs = c?.durationMs || snap?.durationMs || track?.durationMs || 0;
+  const raceNow = c ? c.raceNow() : snap?.raceMs ?? 0;
+  const remaining = Math.max(0, durationMs - raceNow);
+  const power = c?.predictedPower() ?? state?.power ?? 3;
+  const powerMax = c?.rules?.powerMax ?? 5;
+  const x2Left = c ? Math.max(0, (state?.buffUntil ?? 0) - c.serverNow()) : 0;
+  const mult = c?.speedMult() ?? 1;
+  const finished = !!state?.finished;
+  // มินิแมพ: ตำแหน่งของ Top 3 กับตัวเองบนสนาม
+  const mapDots = (snap?.top ?? []).slice(0, 3).filter((t) => t.empId !== user.id);
   const quizCd = Math.max(0, quizCooldownUntil - now);
-  const serverNow = now + clockOffset;
+  const charged = chargeUntil > now;
+  const playing = phase === 'playing';
 
   return (
-    <div className="play">
-      <div ref={stageEl} className={`stage ${phase === 'playing' || phase === 'starting' ? 'on' : ''} ${mode}`} />
+    <div className="play run">
+      <div ref={stageEl} className={`stage ${playing || phase === 'starting' ? 'on' : ''} ${mode}`} onPointerDown={onStageTap} />
 
       {/* HUD */}
       <div className="hud">
         <div className="hud-top">
-          <span className="boss-name">{boss?.name ?? '—'}</span>
-          <span className={`timer ${remaining < 30000 ? 'warn' : ''}`}>{boss?.active || snap?.status === 'running' || paused ? fmtTime(remaining) : ''}</span>
+          <span className="boss-name">{track?.name ?? snap?.trackName ?? '—'}</span>
+          <span className={`timer ${remaining < 15000 && !paused ? 'warn' : ''}`}>{track?.active || paused ? fmtTime(remaining) : ''}</span>
         </div>
-        <div className="hpbar"><div className="fill" style={{ width: `${pct}%` }} /><span>{fmt(curHp)} / {fmt(maxHp)}</span></div>
+        <div className="progress">
+          <div className="fill" style={{ width: `${pct}%` }} />
+          <span>{distM.toFixed(1)} / {trackM} ม.</span>
+        </div>
+        <div className="minimap" title="ตำแหน่งบนสนาม">
+          {mapDots.map((t) => <i key={t.empId} className={`r${t.rank}`} style={{ left: `${Math.min(100, (t.distanceM / (trackM || 1)) * 100)}%` }} title={`${t.rank}. ${t.name}`} />)}
+          <b style={{ left: `${pct}%` }} />
+          <span>🏁</span>
+        </div>
         <div className="hud-sub">
-          <span>{user.name}</span>
-          <span>ดาเมจของฉัน <b>{fmt(myDamage)}</b>{myRank ? ` · อันดับ ${myRank}` : ''}</span>
+          <span className="power" title="Power Level">
+            {Array.from({ length: powerMax }, (_, i) => <i key={i} className={i < power ? 'on' : ''} />)}
+            <b>×{mult.toFixed(1)}</b>
+          </span>
+          <span>{state?.rank ? `อันดับ ${state.rank}` : ''}{snap?.players ? ` / ${snap.players}` : ''}</span>
           <span className="audio-btns">
             <button onClick={() => toggleAudio('sfx')} title="เอฟเฟกต์เสียง">{audioPrefs.sfx ? '🔊' : '🔇'}</button>
             <button onClick={() => toggleAudio('music')} title="เพลงพื้นหลัง" className={audioPrefs.music ? 'on' : ''}>🎵</button>
           </span>
           <span className={`dot ${connected ? 'ok' : ''}`} title={connected ? 'เชื่อมต่อแล้ว' : 'กำลังเชื่อมต่อ'} />
         </div>
-        <div className="buffs">
-          {(['overdrive', 'rally'] as const).map((k) => buffs[k].until > serverNow && (
-            <span key={k} className={`buff ${k}`}>{SKILL_LABEL[k]}{buffs[k].mult ? ` ×${buffs[k].mult}` : ''} {Math.ceil((buffs[k].until - serverNow) / 1000)}s</span>
-          ))}
-        </div>
+        {x2Left > 0 && <div className="buffs"><span className="buff power">⚡ Power ×2 {Math.ceil(x2Left / 1000)}s</span></div>}
         <div className="feed">{feed.map((f, i) => <div key={i}>{f}</div>)}</div>
       </div>
 
-      {/* พื้นที่แตะ */}
-      {phase === 'playing' && (
-        <div className="tap-layer" onPointerDown={onTap}>
-          {!found && <div className="scan-hint">📷 ส่องกล้องไปที่ป้ายบอสที่โถงกลาง</div>}
-          {found && <div className="tap-hint">แตะรัว ๆ เพื่อโจมตี!</div>}
-        </div>
-      )}
+      {playing && !finished && <div className="bottle-hint">แตะ 💧 เพิ่มพลัง · อย่าแตะ 🫙🍺</div>}
       {floaters.map((f) => <div key={f.id} className={`floater ${f.cls}`} style={{ left: f.x, top: f.y }}>{f.text}</div>)}
 
-      {/* ปุ่มสกิล */}
-      {phase === 'playing' && (
-        <div className="skills">
-          {SKILLS.map((s) => {
-            const ready = charges[s] > now;
-            const cd = s === 'rally' ? Math.max(0, rallyCdUntil - serverNow) : 0; // Rally พักสกิลทั้งรอบ
-            const sub = ready
-              ? (cd > 0 ? `พักสกิล ${Math.ceil(cd / 1000)}s` : `พร้อมใช้ · ${Math.ceil((charges[s] - now) / 1000)}s`)
-              : (quizCd > 0 ? `ชาร์จได้ใน ${Math.ceil(quizCd / 1000)}s` : '❓ ตอบควิซเพื่อชาร์จ');
-            return (
-              <button key={s} title={SKILL_HINT[s]} className={`btn skill-btn ${s} ${ready && cd === 0 ? 'ready' : ''}`}
-                disabled={ready ? !found || cd > 0 : quizCd > 0 || !!quiz}
-                onClick={() => (ready ? fireSkill(s) : openQuiz(s))}>
-                <span>{SKILL_LABEL[s]}</span><small>{sub}</small>
-              </button>
-            );
-          })}
+      {/* ปุ่มควบคุม: ซ้าย = กระโดด, ขวา = วิ่ง, กลาง = Power ×2 */}
+      {playing && (
+        <div className="controls">
+          <button className={`btn pad jump ${pressed === 'jump' ? 'hit' : ''}`} disabled={finished || paused}
+            onPointerDown={(e) => press('jump', e)} onPointerUp={() => setPressed(null)} onPointerLeave={() => setPressed(null)}
+            onContextMenu={(e) => e.preventDefault()}>
+            🦘<small>กระโดด</small>
+          </button>
+          <button className={`btn skill-btn power ${charged ? 'ready' : ''}`} title={SKILL_HINT.power}
+            disabled={finished || paused || (charged ? false : quizCd > 0 || !!quiz)}
+            onClick={() => (charged ? firePower() : openQuiz())}>
+            <span>{SKILL_LABEL.power}</span>
+            <small>{charged ? `พร้อมใช้ · ${Math.ceil((chargeUntil - now) / 1000)}s` : quizCd > 0 ? `ชาร์จได้ใน ${Math.ceil(quizCd / 1000)}s` : '❓ ตอบควิซ'}</small>
+          </button>
+          <button className={`btn pad runbtn ${pressed === 'run' ? 'hit' : ''}`} disabled={finished || paused}
+            onPointerDown={(e) => press('run', e)} onPointerUp={() => setPressed(null)} onPointerLeave={() => setPressed(null)}
+            onContextMenu={(e) => e.preventDefault()}>
+            🏃<small>วิ่ง</small>
+          </button>
+        </div>
+      )}
+
+      {playing && finished && !ended && (
+        <div className="finish-banner">
+          🏁 ถึงเส้นชัย! อันดับ <b>{state?.rank ?? '-'}</b> · {fmtRace(state?.finishMs ?? 0)}
+          <div className="small muted">รอคนอื่นเข้าเส้นชัย ดูผลบนจอทีวีได้เลย</div>
         </div>
       )}
 
       {/* Lobby */}
-      {(phase === 'lobby' || phase === 'starting') && !endStatus && !paused && (
+      {phase !== 'playing' && !ended && !paused && (
         <div className="overlay">
           <div className="card">
-            <div className="logo">🐉</div>
-            {boss?.active ? (
+            <div className="logo">🏃</div>
+            {track?.active ? (
               <>
-                <h2>{boss.name} กำลังอาละวาด!</h2>
-                <p className="muted">{boss.description}</p>
-                {boss.rewardText && <p>🎁 รางวัล: {boss.rewardText}</p>}
+                <h2>{track.name} เปิดแล้ว!</h2>
+                <p className="muted">วิ่ง {track.trackM} ม. ใครถึงเส้นชัยก่อนชนะ</p>
+                {track.rewardText && <p>🎁 รางวัล: {track.rewardText}</p>}
+                <ul className="howto">
+                  <li>🏃 กดปุ่ม <b>วิ่ง</b> / 🦘 <b>กระโดด</b> รัว ๆ เพื่อไปข้างหน้า</li>
+                  <li>💧 แตะขวดน้ำ = Power +1 (เร็วขึ้น)</li>
+                  <li>🫙 ขวดเปล่า −1 · 🍺 ขวดเบียร์ −2 อย่าเผลอแตะ!</li>
+                  <li>⚡ ตอบควิซถูก ได้ Power ×2 ชั่วคราว</li>
+                </ul>
                 {stageError && <div className="error">{stageError}</div>}
                 <button className="btn primary big" disabled={phase === 'starting'} onClick={() => startGame('camera')}>
-                  {phase === 'starting' ? 'กำลังเรียกบอส…' : '⚔️ เรียกบอสออกมาสู้'}
+                  {phase === 'starting' ? 'กำลังเตรียมสนาม…' : '🏁 ลงสนาม'}
                 </button>
                 <button className="btn link" disabled={phase === 'starting'} onClick={() => startGame('plain')}>
                   เล่นแบบไม่ใช้กล้อง
                 </button>
-                <button className="btn link small" disabled={phase === 'starting'} onClick={() => startGame('ar')}>
-                  มีป้ายบอส? สแกนป้ายแบบ AR
-                </button>
               </>
             ) : (
               <>
-                <h2>รอผู้ดูแลเริ่มการต่อสู้…</h2>
-                <p className="muted">หน้านี้จะอัปเดตเองเมื่อบอสปรากฏตัว</p>
+                <h2>รอผู้ดูแลเปิดสนาม…</h2>
+                <p className="muted">หน้านี้จะอัปเดตเองเมื่อการแข่งเริ่ม</p>
               </>
             )}
             <p className="muted small">🔔 ถ้าไม่ได้ยินเสียง ให้ปิดโหมดเงียบของมือถือ</p>
@@ -325,47 +352,57 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         </div>
       )}
 
-      {/* หยุดชั่วคราว (ผู้ดูแลกด) ไม่ใช่จบเกม: เวลาหยุดนับ และกลับมาเล่นต่อได้เอง */}
-      {paused && !endStatus && (
+      {/* หยุดชั่วคราว (ผู้ดูแลกด): นาฬิกาแข่งหยุด กลับมาเล่นต่อเองเมื่อดำเนินการต่อ */}
+      {paused && !ended && (
         <div className="overlay">
           <div className="card">
             <div className="logo">⏸</div>
-            <h2>หยุดการต่อสู้ชั่วคราว</h2>
-            <p className="muted">เวลาและเลือดบอสยังเก็บไว้ รอผู้ดูแลกดดำเนินการต่อ หน้านี้จะกลับมาเล่นเองอัตโนมัติ</p>
-            <p>เวลาที่เหลือ <b>{fmtTime(remaining)}</b></p>
+            <h2>หยุดการแข่งชั่วคราว</h2>
+            <p className="muted">ระยะและ Power ของคุณยังอยู่ครบ รอผู้ดูแลกดดำเนินการต่อ</p>
+            <p>เวลาที่เหลือ <b>{fmtTime(snap?.remainingMs ?? remaining)}</b></p>
           </div>
         </div>
       )}
 
-      {/* จบเกม */}
-      {endStatus && (
+      {/* จบรอบ */}
+      {ended && (
         <div className="overlay">
-          <div className={`card end ${endStatus}`}>
-            <h1>{endStatus === 'victory' ? '🎉 Victory!' : endStatus === 'failed' ? '⏰ หมดเวลา' : '⏹ สิ้นสุดการต่อสู้'}</h1>
-            {endStatus === 'victory' && boss?.rewardText && <p>ปลดล็อกรางวัล: <b>{boss.rewardText}</b></p>}
-            <p>ดาเมจของคุณ <b>{fmt(myDamage)}</b>{myRank ? ` (อันดับ ${myRank})` : ''}</p>
+          <div className="card end">
+            <h1>{ended.status === 'stopped' ? '⏹ สิ้นสุดการแข่ง' : '🏁 จบการแข่ง!'}</h1>
+            <ol className="podium">
+              {ended.podium.map((p) => (
+                <li key={p.id} className={`r${p.rank} ${p.id === user.id ? 'me' : ''}`}>
+                  <span>{['🥇', '🥈', '🥉'][p.rank - 1] ?? p.rank}</span>
+                  <span className="name">{p.name}</span>
+                  <span>{p.finishMs != null ? fmtRace(p.finishMs) : `${(p.distanceCm / 100).toFixed(1)} ม.`}</span>
+                </li>
+              ))}
+            </ol>
+            <p>คุณ: {state?.finishMs != null ? `ถึงเส้นชัย ${fmtRace(state.finishMs)}` : `วิ่งได้ ${((state?.distanceCm ?? 0) / 100).toFixed(1)} ม.`}
+              {state?.rank ? ` · อันดับ ${state.rank}` : ''}</p>
+            {track?.rewardText && <p className="muted">🎁 {track.rewardText}</p>}
             <p className="muted">รอรอบถัดไปได้เลย</p>
             <button className="btn link small" onClick={onLogout}>ไม่ใช่ {user.name}? เปลี่ยนชื่อ</button>
           </div>
         </div>
       )}
 
-      {/* ควิซ */}
+      {/* ควิซ (ไม่หยุดเวลา: ตอบเร็วได้เปรียบ) */}
       {quiz && (
         <div className="overlay">
           <div className="card quiz-card">
             <div className="muted">ตอบถูกได้ {SKILL_LABEL[quiz.skill]} · {SKILL_HINT[quiz.skill]}</div>
             <h3>{quiz.question}</h3>
             <div className="choices">
-              {quiz.choices.map((c, i) => (
+              {quiz.choices.map((ch, i) => (
                 <button key={i} onClick={() => answer(i)} disabled={!!quizResult}
                   className={`btn choice ${quizResult ? (i === quizResult.correctIndex ? 'correct' : i === quizResult.picked ? 'wrong' : '') : ''}`}>
-                  {c}
+                  {ch}
                 </button>
               ))}
             </div>
-            {quizResult && <div className={quizResult.correct ? 'ok-text' : 'error'}>{quizResult.correct ? 'ถูกต้อง! สกิลพร้อมใช้' : 'ผิด ลองใหม่รอบหน้า'}</div>}
-            {!quizResult && <button className="btn link small" onClick={() => setQuiz(null)}>ปิด</button>}
+            {quizResult && <div className={quizResult.correct ? 'ok-text' : 'error'}>{quizResult.correct ? 'ถูกต้อง! กด Power ×2 ได้เลย' : 'ผิด ลองใหม่รอบหน้า'}</div>}
+            {!quizResult && <button className="btn link small" onClick={() => setQuiz(null)}>ปิด (กลับไปวิ่ง)</button>}
           </div>
         </div>
       )}

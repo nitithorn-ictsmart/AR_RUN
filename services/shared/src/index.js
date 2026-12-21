@@ -8,6 +8,7 @@ module.exports = {
   log: require('./logger'),
   keys: require('./keys'),
   raid: require('./raid'),
+  race: require('./race'),
   ...require('./store'),
   ...require('./skills'),
   ...require('./auth'),

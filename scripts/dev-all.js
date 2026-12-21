@@ -6,7 +6,7 @@ const { assertConfig, db, log } = require('@ar-raid/shared');
 
 assertConfig();
 const services = [
-  ['auth', 3011], ['boss', 3012], ['attack', 3013], ['raid-status', 3014], ['admin', 3015],
+  ['auth', 3021], ['boss', 3022], ['attack', 3023], ['raid-status', 3024], ['admin', 3025],
 ].map(([name, port]) => require(`../services/${name}-service/src/app.js`).start(port));
 
 const shutdown = async () => {

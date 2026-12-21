@@ -1,5 +1,5 @@
 'use strict';
-// Auth Service :3011: ผู้เล่นเข้าด้วยชื่อ (/join, ไม่ใช้ DB) | admin ล็อกอินด้วยรหัส + รหัสผ่าน (/login) แล้วออก JWT
+// Auth Service :3021: ผู้เล่นเข้าด้วยชื่อ (/join, ไม่ใช้ DB) | admin ล็อกอินด้วยรหัส + รหัสผ่าน (/login) แล้วออก JWT
 const crypto = require('node:crypto');
 const {
   createApp, finalize, listen, db, getStore, config, keys: K, signToken, requireAuth,

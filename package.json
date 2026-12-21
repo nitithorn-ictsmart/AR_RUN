@@ -11,12 +11,12 @@
     "db:init": "node scripts/db-init.js --dev",
     "dev": "node scripts/dev-all.js",
     "test:smoke": "node tests/smoke.js",
-    "db:import-employees": "node scripts/import-employees.js",
     "test:load": "node tests/load/raid-load.js",
     "build:web": "cd web && npm run build",
     "db:reset-game": "node scripts/db-reset-game-data.js"
   },
   "devDependencies": {
+    "fengari": "^0.1.4",
     "ws": "^8.18.0"
   }
 }

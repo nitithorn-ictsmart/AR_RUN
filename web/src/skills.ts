@@ -1,10 +1,9 @@
-// สกิลทั้งหมดฝั่งเว็บ (ต้องตรงกับ services/shared/src/skills.js)
-export type Skill = 'critical' | 'ultimate' | 'overdrive' | 'rally';
-export const SKILLS: Skill[] = ['critical', 'ultimate', 'overdrive', 'rally'];
-export const SKILL_LABEL: Record<Skill, string> = {
-  critical: 'Critical ⚡', ultimate: 'Ultimate 🔥', overdrive: 'Overdrive 💨', rally: 'Rally 📣',
-};
-export const SKILL_HINT: Record<Skill, string> = {
-  critical: 'ดาเมจแรง 1 ครั้ง', ultimate: 'ดาเมจแรงที่สุด', overdrive: 'แตะแรงขึ้น (ตัวเอง)', rally: 'แตะแรงขึ้น (ทั้งทีม)',
-};
-export const SKILL_ICON: Record<Skill, string> = { critical: '⚡', ultimate: '🔥', overdrive: '💨', rally: '📣' };
+// สกิลฝั่งเว็บ (ต้องตรงกับ services/shared/src/skills.js): เกมแข่งวิ่งมีสกิลเดียวคือ Power x2
+export type Skill = 'power';
+export const SKILLS: Skill[] = ['power'];
+export const SKILL_LABEL: Record<Skill, string> = { power: 'Power ×2 ⚡' };
+export const SKILL_HINT: Record<Skill, string> = { power: 'วิ่งเร็วขึ้นเท่าตัวชั่วคราว' };
+
+// ขวดบนสนาม: แตะน้ำ = Power +1, แตะขวดเปล่า/เบียร์ = ชะลอ (Power ลด)
+export type BottleType = 'water' | 'empty' | 'beer';
+export const BOTTLE_LABEL: Record<BottleType, string> = { water: 'ขวดน้ำ', empty: 'ขวดเปล่า', beer: 'ขวดเบียร์' };

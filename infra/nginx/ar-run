@@ -1,0 +1,99 @@
+# /etc/nginx/sites-available/ar-run  (Blueprint ข้อ 7.1)
+# VM 192.168.100.88 ใช้ร่วมกับระบบอื่น (เกมเดิม :8080, bookshop/todo :80/:8081):
+#  - ไฟล์นี้ถูก include ในระดับ http → ทุกอย่างที่ประกาศนอก server ขึ้นต้นด้วย run_ กันชน
+#  - รับเฉพาะ cloudflared ที่เครื่อง 192.168.100.100 (UFW เปิด 8082 ให้ IP นั้นเท่านั้น) ดึง IP จริงจาก CF-Connecting-IP
+#  - rate limit /api/attack ต่อผู้เล่น (Authorization) ไม่ใช่ต่อ IP เพราะทั้งออฟฟิศออกเน็ตด้วย IP เดียวกัน
+#    client ส่งชุดกดทุก 1 วินาที (+ skill/session บางครั้ง) → 3r/s burst 5 เผื่อตอน reconnect
+#  - log เฉพาะ path (ไม่มี query string) ไม่ให้ ?token= / ?key= ของ WebSocket ค้างใน log
+
+limit_req_zone $http_authorization zone=run_tap:10m rate=3r/s;
+# เข้าด้วยชื่อ / login: ต่อ IP จริง แต่ burst สูง เพราะทั้งออฟฟิศเข้าพร้อมกันตอนเปิดสนาม
+limit_req_zone $binary_remote_addr zone=run_login:10m rate=20r/s;
+log_format run_log '$remote_addr [$time_local] "$request_method $uri" $status $body_bytes_sent $request_time';
+
+upstream run_auth   { server 127.0.0.1:3021; }
+upstream run_course { server 127.0.0.1:3022; }
+upstream run_run    { server 127.0.0.1:3023; keepalive 16; }
+upstream run_status { server 127.0.0.1:3024; }
+upstream run_admin  { server 127.0.0.1:3025; }
+
+server {
+    listen 8082;
+    server_name ar-run.ictsmart.co.th;
+
+    server_tokens off;
+    access_log /var/log/nginx/run_access.log run_log;
+    error_log /var/log/nginx/run_error.log;
+    set_real_ip_from 192.168.100.100;
+    real_ip_header CF-Connecting-IP;
+    limit_req_status 429;
+    client_max_body_size 64k;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'" always;
+
+    root /var/www/ar-run/dist;
+    index index.html;
+
+    location = /index.html {
+        # add_header ใน location ทำให้ค่าระดับ server ไม่ถูกสืบทอด จึงต้องใส่ซ้ำ
+        add_header Cache-Control "no-cache" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'" always;
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+    # JS/CSS ที่ Vite build มี hash ในชื่อ → cache ได้นาน
+    location /assets/ {
+        expires 7d;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+    # ไฟล์เสียงไม่มี hash → cache 1 ชั่วโมง
+    location ~* ^/assets/audio/.*\.mp3$ {
+        expires 1h;
+        add_header Cache-Control "public";
+        try_files $uri =404;
+    }
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Connection "";
+
+    location /api/auth/ {
+        limit_req zone=run_login burst=300 nodelay;
+        proxy_pass http://run_auth;
+    }
+    location /api/boss/ {            # Course & Quiz
+        proxy_pass http://run_course;
+    }
+    location /api/attack/ {          # Run Service (cluster 2x)
+        limit_req zone=run_tap burst=5 nodelay;
+        proxy_pass http://run_run;
+    }
+    location /api/raid-status {      # Race Status (WebSocket) ไม่เก็บ access log เพราะมี ?key= / ?token=
+        access_log off;
+        proxy_pass http://run_status;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+    }
+    location /api/admin/ {
+        proxy_pass http://run_admin;
+    }
+}

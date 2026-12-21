@@ -1,14 +1,14 @@
 'use strict';
-// Realtime Boss Broadcast :3014: ส่ง HP, เวลา, Top Damage ไปจอทีวีและมือถือ
+// Realtime Race Broadcast :3024: ส่งอันดับ Top 10, การกระจายของผู้เล่นบนสนาม, เวลา ไปจอทีวีและมือถือ
 //   WS   /api/raid-status/ws?key=TV_DISPLAY_KEY | ?token=JWT   (เบราว์เซอร์ตั้ง header ให้ WebSocket ไม่ได้)
 //   GET  /api/raid-status  + Authorization: Bearer JWT        (snapshot ครั้งเดียว)
 // nginx ปิด access_log ของ path นี้ไว้ เพื่อไม่ให้ key/token ใน query ไปค้างอยู่ใน log
-// อ่าน snapshot จาก Redis ทุก BROADCAST_MS และส่งเฉพาะเมื่อข้อมูลเปลี่ยน ส่วน event (skill/victory) ส่งทันที
-// service นี้ (instance เดียว) ทำหน้าที่ตัดจบ raid เมื่อหมดเวลาด้วย
+// อ่าน snapshot จาก Redis ทุก BROADCAST_MS และส่งเฉพาะเมื่อข้อมูลเปลี่ยน ส่วน event (race_start/finish/power_x2/race_end) ส่งทันที
+// service นี้ (instance เดียว) ทำหน้าที่ตัดจบรอบเมื่อหมดเวลาด้วย
 const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 const {
-  createApp, finalize, listen, getStore, keys: K, raid: R, verifyToken, bearer, config, log, HttpError,
+  createApp, finalize, listen, getStore, keys: K, raid: R, race, verifyToken, bearer, config, log, HttpError,
 } = require('@ar-raid/shared');
 
 const TOP_N = 10;
@@ -24,37 +24,43 @@ function authorized(key, token) {
   try { verifyToken(token); return true; } catch { return false; }
 }
 
-// ค่าบัฟใน Redis คือ "โบนัส:หมดเวลา(ms)" (ดู attack-service)
-const rallyUntil = (v) => {
-  const until = Number(String(v || '').split(':')[1]) || 0;
-  return until > Date.now() ? until : 0;
-};
+const SPREAD_BUCKETS = 10; // แบ่งสนามเป็น 10 ช่วง นับจำนวนคนในแต่ละช่วง (จุดเล็ก ๆ บนจอทีวี) ไม่ต้องส่งทั้ง 300 คน
 
 async function buildSnapshot() {
   const store = getStore();
   const raid = await R.getCurrentRaid();
   if (!raid) return { type: 'snapshot', status: 'idle', serverTime: Date.now() };
-  const [hpRaw, rallyRaw, top, players] = await Promise.all([
-    store.get(K.hp(raid.raidId)),
-    store.get(K.buffTeam(raid.raidId)),
-    store.zTop(K.top(raid.raidId), TOP_N),
-    store.zCard(K.top(raid.raidId)),
+  const trackCm = raid.trackM * 100;
+  const step = trackCm / SPREAD_BUCKETS;
+  const [top, players, finishers, spread] = await Promise.all([
+    race.standings(raid.raidId, TOP_N).then((list) => Promise.all(list.map(async (t) => {
+      // Power Level + Power x2 ของ Top 10 (ไอคอน Power บนจอทีวี) อ่าน 2 key ต่อคน ไม่ส่งของทั้ง 300 คน
+      const [[power], buff] = await Promise.all([store.hmGet(K.player(raid.raidId, t.id), ['power']), store.get(K.buff(raid.raidId, t.id))]);
+      return { ...t, power: power === null ? config.game.powerStart : Number(power), x2: Number(buff) > Date.now() };
+    }))),
+    store.zCard(K.dist(raid.raidId)),
+    store.zCard(K.finish(raid.raidId)),
+    Promise.all(Array.from({ length: SPREAD_BUCKETS }, (_, i) => store.zCount(
+      K.dist(raid.raidId), i === 0 ? '-inf' : `(${Math.round(i * step)}`, i === SPREAD_BUCKETS - 1 ? '+inf' : Math.round((i + 1) * step),
+    ))),
   ]);
-  const names = await store.hmGet(K.names(raid.raidId), top.map((t) => t.member));
   return {
     type: 'snapshot',
     raidId: raid.raidId,
     status: raid.status,
-    bossName: raid.name,
+    trackName: raid.name,
     rewardText: raid.rewardText,
-    maxHp: raid.maxHp,
-    hp: Math.max(0, Number(hpRaw) || 0),
+    trackM: raid.trackM,
+    durationMs: raid.durationMs,
     startedAt: raid.startedAt,
     endsAt: raid.endsAt,
-    remainingMs: raid.status === 'paused' ? raid.remainingMs : undefined, // ตอนหยุดชั่วคราว endsAt เก่าใช้ไม่ได้
+    remainingMs: raid.status === 'running' ? undefined : raid.remainingMs, // ตอนหยุด/จบ endsAt ใช้ไม่ได้
+    raceMs: race.raceMs(raid),
     players,
-    rallyUntil: rallyUntil(rallyRaw), // บัฟทีมที่กำลังทำงาน (ให้คนที่เข้าทีหลังเห็นด้วย)
-    top: top.map((t, i) => ({ rank: i + 1, empId: Number(t.member), name: names[i] || `#${t.member}`, damage: t.score })),
+    finishers,
+    finishersToEnd: raid.finishersToEnd,
+    spread,
+    top: top.map((t) => ({ rank: t.rank, empId: t.id, name: t.name, distanceM: t.distanceCm / 100, finishMs: t.finishMs, power: t.power, x2: t.x2 })),
     serverTime: Date.now(),
   };
 }
@@ -104,10 +110,10 @@ function start(port) {
     try {
       const raid = await R.getCurrentRaid();
       if (raid && raid.status === 'running' && Date.now() >= raid.endsAt) {
-        await R.endRaid(raid.raidId, 'failed');
+        await R.endRaid(raid.raidId, 'finished');
       }
       const snap = await buildSnapshot();
-      const { serverTime, ...rest } = snap;
+      const { serverTime, raceMs, ...rest } = snap; // เวลาเดินทุก tick ไม่นับเป็นการเปลี่ยนแปลง
       const sig = JSON.stringify(rest);
       if (sig !== lastSig) { lastSig = sig; broadcast(snap); }
     } catch (err) {

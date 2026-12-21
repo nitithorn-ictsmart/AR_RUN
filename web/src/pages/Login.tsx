@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, session, type Role, type User } from '../api';
 
-const LAST_NAME_KEY = 'raid.lastName'; // จำชื่อล่าสุดไว้เติมในช่องให้ ผู้เล่นยังต้องกดเข้าเองทุกครั้ง
-const DEVICE_KEY = 'raid.deviceKey'; // ค่าสุ่มประจำเบราว์เซอร์: เครื่องเดิมกลับมาใช้ชื่อเดิมได้ เครื่องอื่นใช้ชื่อนี้ไม่ได้
+const LAST_NAME_KEY = 'run.lastName'; // จำชื่อล่าสุดไว้เติมในช่องให้ ผู้เล่นยังต้องกดเข้าเองทุกครั้ง
+const DEVICE_KEY = 'run.deviceKey'; // ค่าสุ่มประจำเบราว์เซอร์: เครื่องเดิมกลับมาใช้ชื่อเดิมได้ เครื่องอื่นใช้ชื่อนี้ไม่ได้
 
 function deviceKey() {
   let k = localStorage.getItem(DEVICE_KEY);
@@ -19,7 +19,7 @@ export default function Login({ role, onDone }: { role: Role; onDone: (u: User) 
   return role === 'admin' ? <AdminLogin onDone={onDone} /> : <PlayerJoin onDone={onDone} />;
 }
 
-// ผู้เล่น: พิมพ์ชื่อแล้วเข้าเล่น (ชื่อเดิม = คนเดิม ดาเมจสะสมต่อ)
+// ผู้เล่น: พิมพ์ชื่อแล้วเข้าเล่น (ชื่อเดิม = คนเดิม ระยะที่วิ่งได้ต่อกัน)
 function PlayerJoin({ onDone }: { onDone: (u: User) => void }) {
   const [name, setName] = useState(() => localStorage.getItem(LAST_NAME_KEY) ?? '');
   const [error, setError] = useState('');
@@ -44,9 +44,9 @@ function PlayerJoin({ onDone }: { onDone: (u: User) => void }) {
   return (
     <div className="center-screen">
       <form className="card login" onSubmit={submit}>
-        <div className="logo">🐉</div>
-        <h1>AR Monster Raid</h1>
-        <p className="muted">ตีบอสกลางออฟฟิศ — ช่วยกันปราบบอสให้ทันเวลา!</p>
+        <div className="logo">🏃</div>
+        <h1>AR Monster Run</h1>
+        <p className="muted">แข่งวิ่งด้วยนิ้ว — ใครถึงเส้นชัยก่อนชนะ!</p>
         <label>
           ชื่อของคุณ
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ต้น ฝ่ายขาย" autoComplete="nickname"
@@ -54,7 +54,7 @@ function PlayerJoin({ onDone }: { onDone: (u: User) => void }) {
         </label>
         <p className="muted small">ชื่อนี้จะขึ้นบนจอทีวีและตารางอันดับ ห้ามซ้ำกับคนอื่น (เช่น เติมแผนกต่อท้าย) เครื่องนี้กลับมาใช้ชื่อเดิมได้</p>
         {error && <div className="error">{error}</div>}
-        <button className="btn primary" disabled={busy}>{busy ? 'กำลังเข้า…' : '⚔️ เข้าเล่น'}</button>
+        <button className="btn primary" disabled={busy}>{busy ? 'กำลังเข้า…' : '🏃 เข้าเล่น'}</button>
       </form>
     </div>
   );
@@ -85,8 +85,8 @@ function AdminLogin({ onDone }: { onDone: (u: User) => void }) {
   return (
     <div className="center-screen">
       <form className="card login" onSubmit={submit}>
-        <div className="logo">🐉</div>
-        <h1>AR Monster Raid</h1>
+        <div className="logo">🏃</div>
+        <h1>AR Monster Run</h1>
         <p className="muted">ระบบหลังบ้าน</p>
         <label>
           รหัสผู้ดูแล

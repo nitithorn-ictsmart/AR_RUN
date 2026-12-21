@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AR Monster Raid: ตีบอสกลางออฟฟิศ — Flow Chart ทั้งระบบ</title>
+<title>AR Monster Run: แข่งวิ่งกลางออฟฟิศ — Flow Chart ทั้งระบบ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500&display=swap" rel="stylesheet">
@@ -60,47 +60,48 @@
 </svg>
 
 <main>
-  <h1>AR Monster Raid: ตีบอสกลางออฟฟิศ — Flow Chart ทั้งระบบ</h1>
-  <p class="sub">Ubuntu 24.04 LTS + Nginx + PM2 + Redis + Cloudflare Tunnel</p>
+  <h1>AR Monster Run: แข่งวิ่งกลางออฟฟิศ — Flow Chart ทั้งระบบ</h1>
+  <p class="sub">v2.0 · Ubuntu 24.04 + Nginx :8082 + PM2 + Redis (prefix run:) + PostgreSQL ar_run + Cloudflare Tunnel · รายละเอียดอยู่ใน Technical Blueprint</p>
 
+  <!-- 1. Game flow -->
   <section>
-    <h2>1) Flow การรุมตีบอสและการทำงานของระบบ</h2>
-    <p class="cap">ตั้งแต่พนักงานสแกน QR บนจอทีวี พิมพ์ชื่อ เรียกบอสออกมา จนหลอดเลือดบอสลดบนจอทีวีและขึ้น Victory</p>
-<svg class="chart" viewBox="0 0 680 1176" role="img" aria-label="Flow chart การรุมตีบอส">
+    <h2>1) Flow การแข่งวิ่ง</h2>
+    <p class="cap">แข่งรายบุคคลบนสนามเดียวกัน ตั้งแต่สแกน QR จนประกาศผล ระยะ ผลของขวด และเวลาถึงเส้นชัยตัดสินที่ Server</p>
+<svg class="chart" viewBox="0 0 680 1176" role="img" aria-label="Flow chart การแข่งวิ่ง">
 <g class="c-gray">
 <rect x="140" y="30" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="48" text-anchor="middle" dominant-baseline="central">พนักงานเปิดเว็บบนมือถือ</text>
-<text class="ts" x="260" y="68" text-anchor="middle" dominant-baseline="central">สแกน QR บนจอทีวี · HTTPS ผ่าน Tunnel</text>
+<text class="th" x="260" y="48" text-anchor="middle" dominant-baseline="central">พนักงานสแกน QR บนจอทีวี</text>
+<text class="ts" x="260" y="68" text-anchor="middle" dominant-baseline="central">เปิด /play บนมือถือ · HTTPS ผ่าน Tunnel</text>
 </g>
 <line class="arr" x1="260" y1="86" x2="260" y2="114"/>
 <g class="c-teal">
 <rect x="140" y="116" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="134" text-anchor="middle" dominant-baseline="central">Auth Service :3001</text>
-<text class="ts" x="260" y="154" text-anchor="middle" dominant-baseline="central">พิมพ์ชื่อ (ห้ามซ้ำ) รับ JWT Token</text>
+<text class="th" x="260" y="134" text-anchor="middle" dominant-baseline="central">Auth :3021</text>
+<text class="ts" x="260" y="154" text-anchor="middle" dominant-baseline="central">พิมพ์ชื่อ (ห้ามซ้ำ) รับ JWT · เข้าหน้ารอ</text>
 </g>
 <line class="arr" x1="260" y1="172" x2="260" y2="200"/>
 <g class="c-teal">
 <rect x="140" y="202" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="220" text-anchor="middle" dominant-baseline="central">Boss Service :3002</text>
-<text class="ts" x="260" y="240" text-anchor="middle" dominant-baseline="central">ข้อมูลบอส, HP, ควิซ, ไฟล์ .mind</text>
+<text class="th" x="260" y="220" text-anchor="middle" dominant-baseline="central">Admin กดเริ่มรอบแข่ง</text>
+<text class="ts" x="260" y="240" text-anchor="middle" dominant-baseline="central">สร้างตารางขวดจาก seed เก็บใน Redis</text>
 </g>
 <line class="arr" x1="260" y1="258" x2="260" y2="286"/>
 <g class="c-gray">
 <rect x="140" y="288" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="306" text-anchor="middle" dominant-baseline="central">เปิดกล้อง เรียกบอสออกมา</text>
-<text class="ts" x="260" y="326" text-anchor="middle" dominant-baseline="central">บอส 3D บนฉากกล้อง ไม่ต้องสแกนป้าย</text>
+<text class="th" x="260" y="306" text-anchor="middle" dominant-baseline="central">มือถือ: นักวิ่งบนฉากกล้อง</text>
+<text class="ts" x="260" y="326" text-anchor="middle" dominant-baseline="central">ขวดไหลจากขวา ×2 ของฉากหลัง</text>
 </g>
 <line class="arr" x1="260" y1="344" x2="260" y2="372"/>
 <g class="c-gray">
 <rect x="140" y="374" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="392" text-anchor="middle" dominant-baseline="central">แตะรัว หรือตอบควิซ</text>
-<text class="ts" x="260" y="412" text-anchor="middle" dominant-baseline="central">ชาร์จสกิล 4 แบบ (ควิซ 30 ข้อ)</text>
+<text class="th" x="260" y="392" text-anchor="middle" dominant-baseline="central">ผู้เล่นกดด้วยสองนิ้วโป้ง</text>
+<text class="ts" x="260" y="412" text-anchor="middle" dominant-baseline="central">วิ่ง+กระโดดรัว · แตะขวด · Power ×2</text>
 </g>
 <line class="arr" x1="260" y1="430" x2="260" y2="458"/>
 <g class="c-teal">
 <rect x="140" y="460" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="478" text-anchor="middle" dominant-baseline="central">Attack Service :3003</text>
-<text class="ts" x="260" y="498" text-anchor="middle" dominant-baseline="central">ส่ง JWT + Nonce (Cluster 2x)</text>
+<text class="th" x="260" y="478" text-anchor="middle" dominant-baseline="central">Run Service :3023 (Cluster 2x)</text>
+<text class="ts" x="260" y="498" text-anchor="middle" dominant-baseline="central">taps + jumps + events ทุก 1 วิ · Nonce</text>
 </g>
 <line class="arr" x1="260" y1="516" x2="260" y2="544"/>
 <g class="c-amber">
@@ -112,52 +113,75 @@
 <g class="c-coral">
 <rect x="470" y="548" width="170" height="56" rx="8"/>
 <text class="th" x="555" y="566" text-anchor="middle" dominant-baseline="central">ปฏิเสธ / Flag</text>
-<text class="ts" x="555" y="586" text-anchor="middle" dominant-baseline="central">Bot, Cooldown, Nonce ผิด</text>
+<text class="ts" x="555" y="586" text-anchor="middle" dominant-baseline="central">Nonce ผิด · เกินเพดาน</text>
 </g>
 <line class="arr" x1="260" y1="606" x2="260" y2="642"/>
 <text class="ts" x="272" y="626">ผ่าน</text>
 <g class="c-purple">
 <rect x="140" y="644" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="662" text-anchor="middle" dominant-baseline="central">Redis</text>
-<text class="ts" x="260" y="682" text-anchor="middle" dominant-baseline="central">DECRBY หัก HP + ZSET Top Damage</text>
+<text class="th" x="260" y="662" text-anchor="middle" dominant-baseline="central">Redis (Lua 1 ครั้ง)</text>
+<text class="ts" x="260" y="682" text-anchor="middle" dominant-baseline="central">ขวด → Power · ระยะ → ZINCRBY อันดับ</text>
 </g>
 <line class="arr" x1="260" y1="700" x2="260" y2="728"/>
 <g class="c-purple">
 <rect x="140" y="730" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="748" text-anchor="middle" dominant-baseline="central">PostgreSQL</text>
-<text class="ts" x="260" y="768" text-anchor="middle" dominant-baseline="central">บันทึก Damage Log</text>
+<text class="th" x="260" y="748" text-anchor="middle" dominant-baseline="central">PostgreSQL ar_run</text>
+<text class="ts" x="260" y="768" text-anchor="middle" dominant-baseline="central">บันทึก log แบบ batch</text>
 </g>
 <line class="arr" x1="260" y1="786" x2="260" y2="814"/>
 <g class="c-teal">
 <rect x="140" y="816" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="834" text-anchor="middle" dominant-baseline="central">Raid Status Service :3004</text>
-<text class="ts" x="260" y="854" text-anchor="middle" dominant-baseline="central">ส่ง HP, เวลา, Top Damage</text>
+<text class="th" x="260" y="834" text-anchor="middle" dominant-baseline="central">Race Status :3024</text>
+<text class="ts" x="260" y="854" text-anchor="middle" dominant-baseline="central">Top 10 + การกระจายผู้เล่น (Pub/Sub)</text>
 </g>
 <line class="arr" x1="260" y1="872" x2="260" y2="900"/>
 <g class="c-gray">
 <rect x="140" y="902" width="240" height="56" rx="8"/>
 <text class="th" x="260" y="920" text-anchor="middle" dominant-baseline="central">จอทีวีกลางออฟฟิศ</text>
-<text class="ts" x="260" y="940" text-anchor="middle" dominant-baseline="central">รับผ่าน WebSocket / SSE ทันที</text>
+<text class="ts" x="260" y="940" text-anchor="middle" dominant-baseline="central">ลู่วิ่ง Top 10 ผ่าน WebSocket</text>
 </g>
 <line class="arr" x1="260" y1="958" x2="260" y2="986"/>
 <g class="c-amber">
 <polygon points="260,988 350,1018 260,1048 170,1018"/>
-<text class="th" x="260" y="1018" text-anchor="middle" dominant-baseline="central">HP บอส = 0?</text>
+<text class="th" x="260" y="1012" text-anchor="middle" dominant-baseline="central">ถึงครบ 10 คน</text>
+<text class="th" x="260" y="1030" text-anchor="middle" dominant-baseline="central">หรือหมดเวลา?</text>
 </g>
 <line class="arr" x1="350" y1="1018" x2="468" y2="1018"/>
 <text class="ts" x="409" y="1006" text-anchor="middle">ยัง</text>
 <g class="c-gray">
 <rect x="470" y="990" width="170" height="56" rx="8"/>
-<text class="th" x="555" y="1008" text-anchor="middle" dominant-baseline="central">รุมตีต่อ</text>
-<text class="ts" x="555" y="1028" text-anchor="middle" dominant-baseline="central">วนกลับไปโจมตีอีก</text>
+<text class="th" x="555" y="1008" text-anchor="middle" dominant-baseline="central">วิ่งต่อ</text>
+<text class="ts" x="555" y="1028" text-anchor="middle" dominant-baseline="central">วนกลับไปกด/แตะขวดอีก</text>
 </g>
 <line class="arr" x1="260" y1="1048" x2="260" y2="1084"/>
 <text class="ts" x="272" y="1068">ใช่</text>
 <g class="c-teal">
 <rect x="140" y="1086" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="1104" text-anchor="middle" dominant-baseline="central">Victory!</text>
-<text class="ts" x="260" y="1124" text-anchor="middle" dominant-baseline="central">ปลดล็อกรางวัลทั้งบริษัท</text>
+<text class="th" x="260" y="1104" text-anchor="middle" dominant-baseline="central">race_end · สรุปอันดับ</text>
+<text class="ts" x="260" y="1124" text-anchor="middle" dominant-baseline="central">ถึงเส้นชัยก่อน → ระยะ · รางวัล Top 3</text>
 </g>
+<g class="c-teal">
+<rect x="470" y="200" width="170" height="52" rx="8"/>
+<text class="th" x="555" y="218" text-anchor="middle" dominant-baseline="central">ขวดน้ำ</text>
+<text class="ts" x="555" y="238" text-anchor="middle" dominant-baseline="central">แตะเก็บ → Power +1</text>
+</g>
+<g class="c-amber">
+<rect x="470" y="262" width="170" height="52" rx="8"/>
+<text class="th" x="555" y="280" text-anchor="middle" dominant-baseline="central">ขวดเปล่า</text>
+<text class="ts" x="555" y="300" text-anchor="middle" dominant-baseline="central">เผลอแตะ → Power −1</text>
+</g>
+<g class="c-coral">
+<rect x="470" y="324" width="170" height="52" rx="8"/>
+<text class="th" x="555" y="342" text-anchor="middle" dominant-baseline="central">ขวดเบียร์</text>
+<text class="ts" x="555" y="362" text-anchor="middle" dominant-baseline="central">เผลอแตะ → Power −2</text>
+</g>
+<g class="c-purple">
+<rect x="470" y="386" width="170" height="52" rx="8"/>
+<text class="th" x="555" y="404" text-anchor="middle" dominant-baseline="central">ควิซถูก → Power ×2</text>
+<text class="ts" x="555" y="424" text-anchor="middle" dominant-baseline="central">เร็วขึ้นเท่าตัว 8 วินาที</text>
+</g>
+<text class="ts" x="470" y="458">Power Level 0–5 เริ่ม 3 (×0.4–×1.4)</text>
+<text class="ts" x="470" y="476">กดรวม ≤ 10/วิ · กระโดด ≤ 3/วิ (เสนอ)</text>
 <rect class="c-gray" x="470" y="660" width="12" height="12" rx="2"/>
 <text class="ts" x="490" y="666" dominant-baseline="central">Client</text>
 <rect class="c-teal" x="470" y="684" width="12" height="12" rx="2"/>
@@ -169,169 +193,274 @@
 </svg>
   </section>
 
+  <!-- 2. /tap processing -->
   <section>
-    <h2>2) สถาปัตยกรรมระบบ</h2>
-    <p class="cap">Cloudflare → cloudflared → Nginx → Node.js 5 services → PostgreSQL / Redis / Backup</p>
-<svg class="chart" viewBox="0 0 680 840" role="img" aria-label="สถาปัตยกรรมระบบ">
+    <h2>2) Server ประมวลผลชุดกด 1 ครั้ง (POST /api/attack/tap)</h2>
+    <p class="cap">ทำใน Lua script เดียวต่อ request จึงไม่ race ระหว่าง Run Service 2 instance และไม่มี state ในหน่วยความจำของ process</p>
+<svg class="chart" viewBox="0 0 680 900" role="img" aria-label="ขั้นตอนประมวลผลชุดกด">
+<g class="c-gray">
+<rect x="140" y="30" width="240" height="56" rx="8"/>
+<text class="th" x="260" y="48" text-anchor="middle" dominant-baseline="central">รับชุด {nonce, taps, jumps, events}</text>
+<text class="ts" x="260" y="68" text-anchor="middle" dominant-baseline="central">ทุก 1 วินาที · events: collect {id, t}</text>
+</g>
+<line class="arr" x1="260" y1="86" x2="260" y2="114"/>
+<g class="c-amber">
+<polygon points="260,116 350,146 260,176 170,146"/>
+<text class="th" x="260" y="146" text-anchor="middle" dominant-baseline="central">รอบวิ่งอยู่?</text>
+</g>
+<line class="arr" x1="350" y1="146" x2="468" y2="146"/>
+<text class="ts" x="409" y="134" text-anchor="middle">ไม่</text>
+<g class="c-coral">
+<rect x="470" y="118" width="170" height="56" rx="8"/>
+<text class="th" x="555" y="136" text-anchor="middle" dominant-baseline="central">409 raid_not_active</text>
+<text class="ts" x="555" y="156" text-anchor="middle" dominant-baseline="central">หยุดชั่วคราว / จบแล้ว</text>
+</g>
+<line class="arr" x1="260" y1="176" x2="260" y2="204"/>
+<g class="c-amber">
+<polygon points="260,206 350,236 260,266 170,236"/>
+<text class="th" x="260" y="236" text-anchor="middle" dominant-baseline="central">Nonce ถูก?</text>
+</g>
+<line class="arr" x1="350" y1="236" x2="468" y2="236"/>
+<text class="ts" x="409" y="224" text-anchor="middle">ไม่</text>
+<g class="c-coral">
+<rect x="470" y="208" width="170" height="56" rx="8"/>
+<text class="th" x="555" y="226" text-anchor="middle" dominant-baseline="central">ปฏิเสธ + cheat_flags</text>
+<text class="ts" x="555" y="246" text-anchor="middle" dominant-baseline="central">มือถือเปิด session ใหม่</text>
+</g>
+<line class="arr" x1="260" y1="266" x2="260" y2="294"/>
+<g class="c-teal">
+<rect x="140" y="296" width="240" height="56" rx="8"/>
+<text class="th" x="260" y="314" text-anchor="middle" dominant-baseline="central">ตัดตามเพดานเวลาจริง</text>
+<text class="ts" x="260" y="334" text-anchor="middle" dominant-baseline="central">รวม ≤ 10/วิ · กระโดด ≤ 3/วิ (เกิน → วิ่ง)</text>
+</g>
+<line class="arr" x1="260" y1="352" x2="260" y2="380"/>
+<g class="c-teal">
+<rect x="140" y="382" width="240" height="56" rx="8"/>
+<text class="th" x="260" y="400" text-anchor="middle" dominant-baseline="central">วน event collect ตามเวลา</text>
+<text class="ts" x="260" y="420" text-anchor="middle" dominant-baseline="central">บีบ t ให้อยู่ในช่วงที่เป็นไปได้</text>
+</g>
+<line class="arr" x1="260" y1="438" x2="260" y2="466"/>
+<g class="c-amber">
+<polygon points="260,468 350,498 260,528 170,498"/>
+<text class="th" x="260" y="490" text-anchor="middle" dominant-baseline="central">ขวดใหม่ และ</text>
+<text class="th" x="260" y="508" text-anchor="middle" dominant-baseline="central">อยู่ในจอ ± tolerance?</text>
+</g>
+<line class="arr" x1="350" y1="498" x2="468" y2="498"/>
+<text class="ts" x="409" y="486" text-anchor="middle">ไม่</text>
+<g class="c-gray">
+<rect x="470" y="470" width="170" height="56" rx="8"/>
+<text class="th" x="555" y="488" text-anchor="middle" dominant-baseline="central">ไม่มีผล</text>
+<text class="ts" x="555" y="508" text-anchor="middle" dominant-baseline="central">ก่อนเข้าจอ = flag</text>
+</g>
+<line class="arr" x1="260" y1="528" x2="260" y2="556"/>
+<text class="ts" x="272" y="546">ใช่</text>
+<g class="c-purple">
+<rect x="140" y="558" width="240" height="56" rx="8"/>
+<text class="th" x="260" y="576" text-anchor="middle" dominant-baseline="central">ปรับ Power ตามประเภทขวด</text>
+<text class="ts" x="260" y="596" text-anchor="middle" dominant-baseline="central">น้ำ +1 · เปล่า −1 · เบียร์ −2 (0..5)</text>
+</g>
+<line class="arr" x1="260" y1="614" x2="260" y2="642"/>
+<g class="c-purple">
+<rect x="140" y="644" width="240" height="56" rx="8"/>
+<text class="th" x="260" y="662" text-anchor="middle" dominant-baseline="central">แบ่งการกดเป็นช่วง → ระยะ</text>
+<text class="ts" x="260" y="682" text-anchor="middle" dominant-baseline="central">× Power Level × Power ×2 → ZINCRBY</text>
+</g>
+<line class="arr" x1="260" y1="700" x2="260" y2="728"/>
+<g class="c-amber">
+<polygon points="260,730 350,760 260,790 170,760"/>
+<text class="th" x="260" y="760" text-anchor="middle" dominant-baseline="central">ข้ามเส้นชัย?</text>
+</g>
+<line class="arr" x1="350" y1="760" x2="468" y2="760"/>
+<text class="ts" x="409" y="748" text-anchor="middle">ใช่</text>
+<g class="c-teal">
+<rect x="470" y="732" width="170" height="56" rx="8"/>
+<text class="th" x="555" y="750" text-anchor="middle" dominant-baseline="central">ZADD NX finish</text>
+<text class="ts" x="555" y="770" text-anchor="middle" dominant-baseline="central">ครบ 10 คน → race_end</text>
+</g>
+<line class="arr" x1="260" y1="790" x2="260" y2="818"/>
+<text class="ts" x="272" y="808">ไม่</text>
+<path class="arr" d="M555 788 L555 848 L382 848"/>
+<g class="c-gray">
+<rect x="140" y="820" width="240" height="56" rx="8"/>
+<text class="th" x="260" y="838" text-anchor="middle" dominant-baseline="central">ตอบกลับ</text>
+<text class="ts" x="260" y="858" text-anchor="middle" dominant-baseline="central">ระยะ, power, buffUntil, rank, serverNow</text>
+</g>
+</svg>
+  </section>
+
+  <!-- 3. Architecture -->
+  <section>
+    <h2>3) สถาปัตยกรรมระบบ</h2>
+    <p class="cap">Cloudflare → cloudflared ที่เครื่อง .100 → Nginx :8082 บน VM .88 → 5 services (3021–3025) → Redis บน VM / PostgreSQL ที่เครื่อง .99</p>
+<svg class="chart" viewBox="0 0 680 800" role="img" aria-label="สถาปัตยกรรมระบบ">
 <g class="c-gray">
 <rect x="100" y="30" width="220" height="56" rx="8"/>
-<text class="th" x="210" y="48" text-anchor="middle" dominant-baseline="central">มือถือพนักงาน</text>
-<text class="ts" x="210" y="68" text-anchor="middle" dominant-baseline="central">สแกนตีบอส + ควิซ</text>
+<text class="th" x="210" y="48" text-anchor="middle" dominant-baseline="central">มือถือพนักงาน /play</text>
+<text class="ts" x="210" y="68" text-anchor="middle" dominant-baseline="central">วิ่ง · กระโดด · ขวด · ควิซ</text>
 </g>
 <g class="c-gray">
 <rect x="360" y="30" width="220" height="56" rx="8"/>
-<text class="th" x="470" y="48" text-anchor="middle" dominant-baseline="central">จอทีวีกลางออฟฟิศ</text>
-<text class="ts" x="470" y="68" text-anchor="middle" dominant-baseline="central">หลอดเลือดบอส + Top Damage</text>
+<text class="th" x="470" y="48" text-anchor="middle" dominant-baseline="central">จอทีวี /tv · Admin</text>
+<text class="ts" x="470" y="68" text-anchor="middle" dominant-baseline="central">ลู่วิ่ง Top 10 + QR</text>
 </g>
 <line class="arr" x1="210" y1="86" x2="210" y2="116"/>
 <line class="arr" x1="470" y1="86" x2="470" y2="116"/>
 <g class="c-amber">
 <rect x="140" y="118" width="400" height="56" rx="8"/>
-<text class="th" x="340" y="136" text-anchor="middle" dominant-baseline="central">Cloudflare Edge</text>
-<text class="ts" x="340" y="156" text-anchor="middle" dominant-baseline="central">DNS, WAF, DDoS, Cache ไฟล์ .mind / .glb</text>
+<text class="th" x="340" y="136" text-anchor="middle" dominant-baseline="central">Cloudflare Edge · ar-run.ictsmart.co.th</text>
+<text class="ts" x="340" y="156" text-anchor="middle" dominant-baseline="central">DNS, WAF, DDoS, TLS (กล้องมือถือต้อง HTTPS)</text>
 </g>
-<line class="arr" x1="340" y1="174" x2="340" y2="252"/>
-<rect class="box" x="40" y="206" width="600" height="506" rx="16" stroke-dasharray="6 4"/>
-<text class="ts" x="58" y="228">Ubuntu 24.04 VM (UFW ปิดพอร์ตภายนอก)</text>
+<line class="arr" x1="340" y1="174" x2="340" y2="210"/>
+<rect class="box" x="150" y="194" width="380" height="84" rx="12" stroke-dasharray="6 4"/>
+<text class="ts" x="164" y="210">เครื่อง 192.168.100.100</text>
 <g class="c-amber">
-<rect x="210" y="254" width="260" height="56" rx="8"/>
-<text class="th" x="340" y="272" text-anchor="middle" dominant-baseline="central">cloudflared</text>
-<text class="ts" x="340" y="292" text-anchor="middle" dominant-baseline="central">Encrypted tunnel ไม่เปิด 80/443</text>
+<rect x="210" y="214" width="260" height="52" rx="8"/>
+<text class="th" x="340" y="230" text-anchor="middle" dominant-baseline="central">cloudflared (tunnel ubuntu-server)</text>
+<text class="ts" x="340" y="250" text-anchor="middle" dominant-baseline="central">Public Hostname → .88:8082</text>
 </g>
-<line class="arr" x1="340" y1="310" x2="340" y2="338"/>
+<line class="arr" x1="340" y1="266" x2="340" y2="320"/>
+<text class="ts" x="352" y="296">LAN</text>
+<rect class="box" x="40" y="300" width="600" height="320" rx="16" stroke-dasharray="6 4"/>
+<text class="ts" x="626" y="316" text-anchor="end">VM 192.168.100.88 · user arrun</text>
 <g class="c-teal">
-<rect x="140" y="340" width="400" height="56" rx="8"/>
-<text class="th" x="340" y="358" text-anchor="middle" dominant-baseline="central">Nginx :8080</text>
-<text class="ts" x="340" y="378" text-anchor="middle" dominant-baseline="central">เสิร์ฟ React, Rate Limit กัน Bot, Gateway</text>
+<rect x="140" y="322" width="400" height="56" rx="8"/>
+<text class="th" x="340" y="340" text-anchor="middle" dominant-baseline="central">Nginx :8082 (run_*)</text>
+<text class="ts" x="340" y="360" text-anchor="middle" dominant-baseline="central">เสิร์ฟ React, Rate limit ต่อผู้เล่น, Gateway · PM2 ดูแล 5 services</text>
 </g>
-<path class="arr" d="M340 396 L340 420 L108 420 L108 442"/>
-<path class="arr" d="M340 420 L224 420 L224 442"/>
-<line class="arr" x1="340" y1="420" x2="340" y2="442"/>
-<path class="arr" d="M340 420 L456 420 L456 442"/>
-<path class="arr" d="M340 420 L572 420 L572 442"/>
+<path class="arr" d="M340 378 L340 396 L108 396 L108 420"/>
+<path class="arr" d="M340 396 L224 396 L224 420"/>
+<line class="arr" x1="340" y1="396" x2="340" y2="420"/>
+<path class="arr" d="M340 396 L456 396 L456 420"/>
+<path class="arr" d="M340 396 L572 396 L572 420"/>
 <g class="c-teal">
-<rect x="58" y="444" width="100" height="56" rx="8"/>
-<text class="th" x="108" y="462" text-anchor="middle" dominant-baseline="central">Auth</text>
-<text class="ts" x="108" y="482" text-anchor="middle" dominant-baseline="central">:3001</text>
-</g>
-<g class="c-teal">
-<rect x="174" y="444" width="100" height="56" rx="8"/>
-<text class="th" x="224" y="462" text-anchor="middle" dominant-baseline="central">Boss</text>
-<text class="ts" x="224" y="482" text-anchor="middle" dominant-baseline="central">:3002</text>
+<rect x="58" y="422" width="100" height="56" rx="8"/>
+<text class="th" x="108" y="440" text-anchor="middle" dominant-baseline="central">Auth</text>
+<text class="ts" x="108" y="460" text-anchor="middle" dominant-baseline="central">:3021</text>
 </g>
 <g class="c-teal">
-<rect x="290" y="444" width="100" height="56" rx="8"/>
-<text class="th" x="340" y="462" text-anchor="middle" dominant-baseline="central">Attack</text>
-<text class="ts" x="340" y="482" text-anchor="middle" dominant-baseline="central">:3003 Cluster 2x</text>
+<rect x="174" y="422" width="100" height="56" rx="8"/>
+<text class="th" x="224" y="440" text-anchor="middle" dominant-baseline="central">Course/Quiz</text>
+<text class="ts" x="224" y="460" text-anchor="middle" dominant-baseline="central">:3022</text>
 </g>
 <g class="c-teal">
-<rect x="406" y="444" width="100" height="56" rx="8"/>
-<text class="th" x="456" y="462" text-anchor="middle" dominant-baseline="central">Raid Status</text>
-<text class="ts" x="456" y="482" text-anchor="middle" dominant-baseline="central">:3004</text>
+<rect x="290" y="422" width="100" height="56" rx="8"/>
+<text class="th" x="340" y="440" text-anchor="middle" dominant-baseline="central">Run</text>
+<text class="ts" x="340" y="460" text-anchor="middle" dominant-baseline="central">:3023 ×2</text>
 </g>
 <g class="c-teal">
-<rect x="522" y="444" width="100" height="56" rx="8"/>
-<text class="th" x="572" y="462" text-anchor="middle" dominant-baseline="central">Admin</text>
-<text class="ts" x="572" y="482" text-anchor="middle" dominant-baseline="central">:3005</text>
+<rect x="406" y="422" width="100" height="56" rx="8"/>
+<text class="th" x="456" y="440" text-anchor="middle" dominant-baseline="central">Race Status</text>
+<text class="ts" x="456" y="460" text-anchor="middle" dominant-baseline="central">:3024 WS</text>
 </g>
-<text class="ts" x="340" y="524" text-anchor="middle">PM2 จัดการทั้ง 5 services</text>
-<path class="arr" d="M108 500 L108 546"/>
-<path class="arr" d="M224 500 L224 530 L190 530 L190 546"/>
-<path class="arr" d="M340 500 L340 546"/>
-<path class="arr" d="M456 500 L456 530 L400 530 L400 546"/>
-<path class="arr" d="M572 500 L572 560 L430 560" stroke-dasharray="4 3"/>
+<g class="c-teal">
+<rect x="522" y="422" width="100" height="56" rx="8"/>
+<text class="th" x="572" y="440" text-anchor="middle" dominant-baseline="central">Admin</text>
+<text class="ts" x="572" y="460" text-anchor="middle" dominant-baseline="central">:3025</text>
+</g>
+<line class="arr" x1="340" y1="478" x2="340" y2="538"/>
+<path class="arr" d="M456 478 L456 500 L380 500 L380 538"/>
+<path class="arr" d="M572 478 L572 515 L404 515 L404 538" stroke-dasharray="4 3"/>
 <g class="c-purple">
-<rect x="58" y="548" width="170" height="56" rx="8"/>
-<text class="th" x="143" y="566" text-anchor="middle" dominant-baseline="central">PostgreSQL</text>
-<text class="ts" x="143" y="586" text-anchor="middle" dominant-baseline="central">127.0.0.1:5432</text>
+<rect x="255" y="540" width="170" height="56" rx="8"/>
+<text class="th" x="340" y="558" text-anchor="middle" dominant-baseline="central">Redis (prefix run:)</text>
+<text class="ts" x="340" y="578" text-anchor="middle" dominant-baseline="central">ระยะ ZSET · Lua · Pub/Sub</text>
 </g>
+<g class="c-gray">
+<rect x="470" y="540" width="150" height="56" rx="8"/>
+<text class="th" x="545" y="558" text-anchor="middle" dominant-baseline="central">Bash + Cron</text>
+<text class="ts" x="545" y="578" text-anchor="middle" dominant-baseline="central">pg_dump ทุกคืน 02:20</text>
+</g>
+<line class="arr" x1="108" y1="478" x2="108" y2="688"/>
+<line class="arr" x1="224" y1="478" x2="224" y2="688"/>
+<text class="ts" x="118" y="640">log แบบ batch</text>
+<path class="arr" d="M280 688 L280 640 L500 640 L500 598" stroke-dasharray="4 3"/>
+<line class="arr" x1="590" y1="596" x2="590" y2="688"/>
+<rect class="box" x="40" y="666" width="280" height="110" rx="12" stroke-dasharray="6 4"/>
+<text class="ts" x="54" y="766">เครื่อง 192.168.100.99</text>
 <g class="c-purple">
-<rect x="255" y="548" width="170" height="56" rx="8"/>
-<text class="th" x="340" y="566" text-anchor="middle" dominant-baseline="central">Redis (แนะนำมาก)</text>
-<text class="ts" x="340" y="586" text-anchor="middle" dominant-baseline="central">DECRBY HP + ZSET</text>
+<rect x="58" y="690" width="244" height="56" rx="8"/>
+<text class="th" x="180" y="708" text-anchor="middle" dominant-baseline="central">PostgreSQL :5433</text>
+<text class="ts" x="180" y="728" text-anchor="middle" dominant-baseline="central">DB ar_run · user run_app</text>
 </g>
-<line class="arr" x1="143" y1="604" x2="143" y2="640"/>
 <g class="c-gray">
-<rect x="58" y="642" width="170" height="56" rx="8"/>
-<text class="th" x="143" y="660" text-anchor="middle" dominant-baseline="central">Bash + Cron</text>
-<text class="ts" x="143" y="680" text-anchor="middle" dominant-baseline="central">pg_dump ทุกคืน 02:00</text>
-</g>
-<line class="arr" x1="143" y1="698" x2="143" y2="744"/>
-<g class="c-gray">
-<rect x="58" y="746" width="170" height="56" rx="8"/>
-<text class="th" x="143" y="764" text-anchor="middle" dominant-baseline="central">Off-site storage</text>
-<text class="ts" x="143" y="784" text-anchor="middle" dominant-baseline="central">NAS / S3 / Drive</text>
+<rect x="470" y="690" width="170" height="56" rx="8"/>
+<text class="th" x="555" y="708" text-anchor="middle" dominant-baseline="central">Off-site storage</text>
+<text class="ts" x="555" y="728" text-anchor="middle" dominant-baseline="central">rclone → NAS / S3 / Drive</text>
 </g>
 </svg>
   </section>
 
+  <!-- 4. Deploy & backup -->
   <section>
-    <h2>3) ติดตั้งขึ้นระบบจริง และ Backup อัตโนมัติ</h2>
-    <p class="cap">ขั้นตอนเตรียมเครื่องจนเปิดใช้งาน และการสำรองข้อมูลทุกคืน</p>
-<svg class="chart" viewBox="0 0 680 470" role="img" aria-label="ขั้นตอนติดตั้งและ backup">
-<rect class="box" x="40" y="20" width="600" height="190" rx="16" stroke-dasharray="6 4"/>
-<text class="ts" x="58" y="42">ขั้นตอนติดตั้งขึ้นระบบจริง</text>
-<g class="c-gray">
+    <h2>4) ขึ้นระบบจริง และ Backup อัตโนมัติ</h2>
+    <p class="cap">VM มี Node / Nginx / Redis / PM2 อยู่แล้ว งานคือเพิ่มส่วนของเกมนี้แบบแยกจากระบบอื่น</p>
+<svg class="chart" viewBox="0 0 680 490" role="img" aria-label="ขั้นตอนขึ้นระบบและ backup">
+<rect class="box" x="40" y="20" width="600" height="210" rx="16" stroke-dasharray="6 4"/>
+<text class="ts" x="58" y="42">ขึ้นระบบจริง (R5)</text>
+<g class="c-purple">
 <rect x="60" y="60" width="170" height="56" rx="8"/>
-<text class="th" x="145" y="78" text-anchor="middle" dominant-baseline="central">เตรียม Ubuntu VM</text>
-<text class="ts" x="145" y="98" text-anchor="middle" dominant-baseline="central">Node 22, Redis, PM2</text>
+<text class="th" x="145" y="78" text-anchor="middle" dominant-baseline="central">สร้าง DB ar_run</text>
+<text class="ts" x="145" y="98" text-anchor="middle" dominant-baseline="central">create-run-db.sql</text>
 </g>
 <line class="arr" x1="230" y1="88" x2="258" y2="88"/>
 <g class="c-gray">
 <rect x="260" y="60" width="170" height="56" rx="8"/>
-<text class="th" x="345" y="78" text-anchor="middle" dominant-baseline="central">ตั้งค่า UFW + SSH</text>
-<text class="ts" x="345" y="98" text-anchor="middle" dominant-baseline="central">ปิด Root, ใช้ SSH Key</text>
+<text class="th" x="345" y="78" text-anchor="middle" dominant-baseline="central">user arrun + โฟลเดอร์</text>
+<text class="ts" x="345" y="98" text-anchor="middle" dominant-baseline="central">/opt/ar-run, /var/www/ar-run</text>
 </g>
 <line class="arr" x1="430" y1="88" x2="458" y2="88"/>
 <g class="c-teal">
 <rect x="460" y="60" width="170" height="56" rx="8"/>
-<text class="th" x="545" y="78" text-anchor="middle" dominant-baseline="central">ตั้งค่า Nginx</text>
-<text class="ts" x="545" y="98" text-anchor="middle" dominant-baseline="central">ln -s, nginx -t, reload</text>
+<text class="th" x="545" y="78" text-anchor="middle" dominant-baseline="central">Nginx :8082 + UFW</text>
+<text class="ts" x="545" y="98" text-anchor="middle" dominant-baseline="central">nginx -t, reload</text>
 </g>
 <line class="arr" x1="545" y1="116" x2="545" y2="148"/>
-<g class="c-amber">
-<rect x="460" y="150" width="170" height="44" rx="8"/>
-<text class="th" x="545" y="172" text-anchor="middle" dominant-baseline="central">รัน cloudflared</text>
-</g>
-<line class="arr" x1="460" y1="172" x2="432" y2="172"/>
 <g class="c-teal">
-<rect x="260" y="150" width="170" height="44" rx="8"/>
-<text class="th" x="345" y="172" text-anchor="middle" dominant-baseline="central">pm2 start + save</text>
+<rect x="460" y="150" width="170" height="56" rx="8"/>
+<text class="th" x="545" y="168" text-anchor="middle" dominant-baseline="central">pm2 start + save</text>
+<text class="ts" x="545" y="188" text-anchor="middle" dominant-baseline="central">ในชื่อ arrun</text>
 </g>
-<line class="arr" x1="260" y1="172" x2="232" y2="172"/>
+<line class="arr" x1="460" y1="178" x2="432" y2="178"/>
+<g class="c-amber">
+<rect x="260" y="150" width="170" height="56" rx="8"/>
+<text class="th" x="345" y="168" text-anchor="middle" dominant-baseline="central">Hostname ใน tunnel</text>
+<text class="ts" x="345" y="188" text-anchor="middle" dominant-baseline="central">ที่เครื่อง .100 → .88:8082</text>
+</g>
+<line class="arr" x1="260" y1="178" x2="232" y2="178"/>
 <g class="c-gray">
-<rect x="60" y="150" width="170" height="44" rx="8"/>
-<text class="th" x="145" y="172" text-anchor="middle" dominant-baseline="central">เปิดใช้งานจริง</text>
+<rect x="60" y="150" width="170" height="56" rx="8"/>
+<text class="th" x="145" y="168" text-anchor="middle" dominant-baseline="central">ทดสอบ iOS/Android</text>
+<text class="ts" x="145" y="188" text-anchor="middle" dominant-baseline="central">ล้างข้อมูลทดสอบ → เปิดใช้</text>
 </g>
-<rect class="box" x="40" y="240" width="600" height="210" rx="16" stroke-dasharray="6 4"/>
-<text class="ts" x="58" y="262">Backup อัตโนมัติ</text>
+<rect class="box" x="40" y="260" width="600" height="210" rx="16" stroke-dasharray="6 4"/>
+<text class="ts" x="58" y="282">Backup อัตโนมัติ</text>
 <g class="c-gray">
-<rect x="60" y="284" width="120" height="56" rx="8"/>
-<text class="th" x="120" y="302" text-anchor="middle" dominant-baseline="central">Cron</text>
-<text class="ts" x="120" y="322" text-anchor="middle" dominant-baseline="central">ทุกคืน 02:00</text>
+<rect x="60" y="304" width="120" height="56" rx="8"/>
+<text class="th" x="120" y="322" text-anchor="middle" dominant-baseline="central">Cron</text>
+<text class="ts" x="120" y="342" text-anchor="middle" dominant-baseline="central">ทุกคืน 02:20</text>
 </g>
-<line class="arr" x1="180" y1="312" x2="208" y2="312"/>
+<line class="arr" x1="180" y1="332" x2="208" y2="332"/>
 <g class="c-purple">
-<rect x="210" y="284" width="120" height="56" rx="8"/>
-<text class="th" x="270" y="302" text-anchor="middle" dominant-baseline="central">pg_dump</text>
-<text class="ts" x="270" y="322" text-anchor="middle" dominant-baseline="central">raid_db .backup</text>
+<rect x="210" y="304" width="120" height="56" rx="8"/>
+<text class="th" x="270" y="322" text-anchor="middle" dominant-baseline="central">pg_dump</text>
+<text class="ts" x="270" y="342" text-anchor="middle" dominant-baseline="central">-h .99 ar_run</text>
 </g>
-<line class="arr" x1="330" y1="312" x2="358" y2="312"/>
+<line class="arr" x1="330" y1="332" x2="358" y2="332"/>
 <g class="c-purple">
-<rect x="360" y="284" width="120" height="56" rx="8"/>
-<text class="th" x="420" y="302" text-anchor="middle" dominant-baseline="central">เก็บในเครื่อง</text>
-<text class="ts" x="420" y="322" text-anchor="middle" dominant-baseline="central">/var/backups</text>
+<rect x="360" y="304" width="120" height="56" rx="8"/>
+<text class="th" x="420" y="322" text-anchor="middle" dominant-baseline="central">เก็บในเครื่อง</text>
+<text class="ts" x="420" y="342" text-anchor="middle" dominant-baseline="central">/var/backups/ar-run</text>
 </g>
-<line class="arr" x1="480" y1="312" x2="508" y2="312"/>
+<line class="arr" x1="480" y1="332" x2="508" y2="332"/>
 <g class="c-gray">
-<rect x="510" y="284" width="120" height="56" rx="8"/>
-<text class="th" x="570" y="302" text-anchor="middle" dominant-baseline="central">rclone</text>
-<text class="ts" x="570" y="322" text-anchor="middle" dominant-baseline="central">NAS / S3 / Drive</text>
+<rect x="510" y="304" width="120" height="56" rx="8"/>
+<text class="th" x="570" y="322" text-anchor="middle" dominant-baseline="central">rclone</text>
+<text class="ts" x="570" y="342" text-anchor="middle" dominant-baseline="central">NAS / S3 / Drive</text>
 </g>
-<path class="arr" d="M420 340 L420 380"/>
+<path class="arr" d="M420 360 L420 400"/>
 <g class="c-coral">
-<rect x="300" y="382" width="240" height="44" rx="8"/>
-<text class="th" x="420" y="404" text-anchor="middle" dominant-baseline="central">ลบไฟล์เก่ากว่า 14 วัน</text>
+<rect x="300" y="402" width="240" height="44" rx="8"/>
+<text class="th" x="420" y="424" text-anchor="middle" dominant-baseline="central">ลบไฟล์เก่ากว่า 14 วัน</text>
 </g>
 </svg>
   </section>

@@ -1,34 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Skill } from './skills';
 
-export interface TopEntry { rank: number; empId: number; name: string; damage: number }
+export type RaceStatus = 'idle' | 'running' | 'paused' | 'finished' | 'stopped';
+export interface TopEntry { rank: number; empId: number; name: string; distanceM: number; finishMs: number | null; power: number; x2: boolean }
+export interface PodiumEntry { rank: number; id: number; name: string; distanceCm: number; finishMs: number | null }
 export interface Snapshot {
   type: 'snapshot';
-  status: 'idle' | 'running' | 'paused' | 'victory' | 'failed' | 'stopped';
+  status: RaceStatus;
   raidId?: number;
-  bossName?: string;
+  trackName?: string;
   rewardText?: string;
-  maxHp?: number;
-  hp?: number;
+  trackM?: number;
+  durationMs?: number;
   startedAt?: number;
   endsAt?: number;
-  remainingMs?: number; // มีเฉพาะตอนหยุดชั่วคราว
+  remainingMs?: number; // มีเฉพาะตอนหยุดชั่วคราว/จบแล้ว
+  raceMs?: number; // เวลาแข่งที่ผ่านไป (ไม่นับช่วงหยุด) ณ serverTime
   players?: number;
-  rallyUntil?: number; // บัฟทีมที่กำลังทำงาน (เวลาของ Server)
+  finishers?: number;
+  finishersToEnd?: number;
+  spread?: number[]; // จำนวนคนในแต่ละช่วงของสนาม (10 ช่วง)
   top?: TopEntry[];
   serverTime: number;
 }
-export type RaidEvent =
-  | { type: 'raid_start'; raidId: number; bossName: string }
+export type RaceEvent =
+  | { type: 'race_start'; raidId: number; trackName: string; trackM: number; endsAt: number }
   | { type: 'raid_pause'; raidId: number; remainingMs: number }
   | { type: 'raid_resume'; raidId: number; endsAt: number }
-  | { type: 'raid_end'; raidId: number; status: Snapshot['status']; hp: number }
-  | { type: 'skill'; raidId: number; empId: number; name: string; skill: Skill; damage: number; mult?: number; until?: number; cooldownUntil?: number }
-  | { type: 'last_hit'; raidId: number; empId: number; name: string };
+  | { type: 'race_end'; raidId: number; status: RaceStatus; podium: PodiumEntry[] }
+  | { type: 'finish'; raidId: number; empId: number; name: string; rank: number; timeMs: number }
+  | { type: 'power_x2'; raidId: number; empId: number; name: string; skill: Skill; mult: number; until: number };
 
 // ต่อ WebSocket ไปที่ raid-status พร้อม reconnect อัตโนมัติ
 // clockOffset = serverTime - Date.now() ใช้นับเวลาถอยหลังให้ตรงกับ server
-export function useRaidStatus(query: string | null, onEvent?: (e: RaidEvent) => void) {
+export function useRaidStatus(query: string | null, onEvent?: (e: RaceEvent) => void) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [connected, setConnected] = useState(false);
   const [clockOffset, setClockOffset] = useState(0);
@@ -75,3 +80,12 @@ export function useNow(intervalMs = 250) {
   }, [intervalMs]);
   return now;
 }
+
+// เวลาแข่งปัจจุบันจาก snapshot (เดินต่อเฉพาะตอน running)
+export function raceNowOf(snap: Snapshot | null, now: number, clockOffset: number) {
+  if (!snap || snap.raceMs === undefined) return 0;
+  if (snap.status !== 'running') return snap.raceMs;
+  return Math.min(snap.durationMs ?? Infinity, snap.raceMs + (now + clockOffset - snap.serverTime));
+}
+
+export const fmtRace = (ms: number) => `${(ms / 1000).toFixed(2)} วิ`;

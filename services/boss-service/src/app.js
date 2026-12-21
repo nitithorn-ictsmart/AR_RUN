@@ -1,8 +1,8 @@
 'use strict';
-// Boss & Quiz Service :3012: ข้อมูลบอส/HP/.mind และควิซชาร์จสกิล (ตรวจคำตอบที่ Server)
+// Track & Quiz Service :3022: ข้อมูลสนาม/รอบแข่ง และควิซชาร์จ Power x2 (ตรวจคำตอบที่ Server)
 const {
   createApp, finalize, listen, db, getStore, keys: K, raid: R, requireAuth,
-  intField, HttpError, config, SKILLS,
+  intField, HttpError, config, SKILLS, race,
 } = require('@ar-raid/shared');
 
 const QUIZ_ANSWER_TTL_SEC = 60;
@@ -28,13 +28,9 @@ async function pickQuiz(raidId, empId, skill) {
 }
 
 async function currentBossView() {
-  const store = getStore();
   const raid = await R.getCurrentRaid();
-  if (raid) {
-    const hp = Number(await store.get(K.hp(raid.raidId)));
-    return { ...raid, hp: Math.max(0, hp || 0), active: R.isActive(raid), serverTime: Date.now() };
-  }
-  // ยังไม่เริ่ม raid: ส่งบอสล่าสุดไปให้หน้า AR โหลดโมเดลไว้ก่อน
+  if (raid) return { ...raid, active: R.isActive(raid), raceMs: race.raceMs(raid), serverTime: Date.now() };
+  // ยังไม่เริ่มแข่ง: ส่งสนามล่าสุดไปให้หน้าเล่นโหลดไว้ก่อน
   const { rows } = await db.query(
     `SELECT id, name, description, max_hp, time_limit_sec, model_url, mind_url, reward_text
        FROM bosses ORDER BY updated_at DESC LIMIT 1`,
@@ -43,7 +39,7 @@ async function currentBossView() {
   if (!b) return { status: 'idle', active: false, serverTime: Date.now() };
   return {
     status: 'idle', active: false, serverTime: Date.now(),
-    bossId: b.id, name: b.name, description: b.description, maxHp: Number(b.max_hp), hp: Number(b.max_hp),
+    trackId: b.id, name: b.name, description: b.description, trackM: Number(b.max_hp),
     timeLimitSec: b.time_limit_sec, modelUrl: b.model_url, mindUrl: b.mind_url, rewardText: b.reward_text,
   };
 }
@@ -58,13 +54,13 @@ function buildApp() {
   // ขอควิซ 1 ข้อ (มี cooldown) และไม่ส่งเฉลยไปให้ client
   app.get('/api/boss/quiz', requireAuth(), async (req, res) => {
     const raid = await R.getCurrentRaid();
-    if (!R.isActive(raid)) throw new HttpError(409, 'raid_not_active', 'ยังไม่เริ่มการต่อสู้');
-    const skill = req.query.skill ?? null; // ไม่ระบุ = สุ่มทุกสกิล
+    if (!R.isActive(raid)) throw new HttpError(409, 'raid_not_active', 'ยังไม่เริ่มการแข่ง');
+    const skill = req.query.skill ?? null; // ไม่ระบุ = สุ่มจากทุกข้อ (ตอนนี้มีสกิลเดียวคือ power)
     if (skill !== null && !SKILLS.includes(skill)) throw new HttpError(400, 'invalid_input', 'สกิลไม่ถูกต้อง');
     const store = getStore();
     const cd = config.game.quizCooldownSec;
     if (!(await store.set(K.quizCooldown(req.user.id), '1', { nx: true, ex: cd }))) {
-      throw new HttpError(429, 'quiz_cooldown', 'รอสักครู่ก่อนชาร์จสกิลครั้งถัดไป', { retryAfterSec: cd });
+      throw new HttpError(429, 'quiz_cooldown', 'รอสักครู่ก่อนชาร์จ Power x2 ครั้งถัดไป', { retryAfterSec: cd });
     }
     const q = await pickQuiz(raid.raidId, req.user.id, skill);
     if (!q) throw new HttpError(404, 'no_quiz', 'ยังไม่มีคำถามสำหรับสกิลนี้');
@@ -72,7 +68,7 @@ function buildApp() {
     res.json({ quizId: q.id, question: q.question, choices: q.choices, skill: q.skill, answerWithinSec: QUIZ_ANSWER_TTL_SEC });
   });
 
-  // ตรวจคำตอบ ถ้าถูกจะปลดล็อกสกิล (charge) ใช้ได้ 1 ครั้งที่ attack-service
+  // ตรวจคำตอบ ถ้าถูกจะได้ charge ของ Power x2 ใช้ได้ 1 ครั้งที่ attack-service
   app.post('/api/boss/quiz/answer', requireAuth(), async (req, res) => {
     const quizId = intField(req.body?.quizId, 'quizId', { min: 1 });
     const answerIndex = intField(req.body?.answerIndex, 'answerIndex', { min: 0, max: 5 });
@@ -83,7 +79,7 @@ function buildApp() {
       throw new HttpError(409, 'quiz_expired', 'คำถามหมดเวลาแล้ว ลองชาร์จใหม่อีกครั้ง');
     }
     const raid = await R.getCurrentRaid();
-    if (!R.isActive(raid) || raid.raidId !== raidId) throw new HttpError(409, 'raid_not_active', 'การต่อสู้จบแล้ว');
+    if (!R.isActive(raid) || raid.raidId !== raidId) throw new HttpError(409, 'raid_not_active', 'การแข่งจบแล้ว');
 
     const { rows } = await db.query(`SELECT answer_index, skill FROM quizzes WHERE id = $1`, [quizId]);
     if (!rows[0]) throw new HttpError(404, 'no_quiz', 'ไม่พบคำถาม');

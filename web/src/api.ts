@@ -8,7 +8,7 @@ export class ApiError extends Error {
   }
 }
 
-const key = (role: Role) => `raid.${role}`;
+const key = (role: Role) => `run.${role}`;
 
 // ผู้เล่นเก็บ token ใน sessionStorage: รีเฟรชกลางเกมยังเล่นต่อได้ แต่ปิดแท็บแล้วเปิดใหม่ต้องกรอกชื่อใหม่
 // admin เก็บใน localStorage (เปิดหน้าหลังบ้านค้างไว้ได้)

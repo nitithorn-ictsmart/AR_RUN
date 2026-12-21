@@ -3,14 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AR Monster Raid: ตีบอสกลางออฟฟิศ — Technical Blueprint (Ubuntu + Nginx + PM2 Edition)</title>
-    <!-- Tailwind CSS CDN -->
+    <title>AR Monster Run: แข่งวิ่งกลางออฟฟิศ — Technical Blueprint (Ubuntu + Nginx + PM2)</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Noto Sans Thai & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -21,68 +18,53 @@
                         mono: ['"JetBrains Mono"', 'monospace'],
                     },
                     colors: {
-                        ubuntu: {
-                            50: '#fff5f2',
-                            100: '#ffe6de',
-                            500: '#e95420',
-                            600: '#c74214',
-                            700: '#a3350f',
-                        }
+                        ubuntu: { 50: '#fff5f2', 100: '#ffe6de', 500: '#e95420', 600: '#c74214', 700: '#a3350f' }
                     }
                 }
             }
         }
     </script>
-
+    <style type="text/tailwindcss">
+        @layer components {
+            .sec-h { @apply text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3 mb-5; }
+            .sec-n { @apply flex items-center justify-center w-8 h-8 rounded-lg bg-ubuntu-500 text-white text-sm font-bold; }
+            .sub-h { @apply text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3; }
+            .txt { @apply text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4; }
+            .ul { @apply list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 mb-4; }
+            .ol { @apply list-decimal pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 mb-4; }
+            .c { @apply font-mono text-xs px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800; }
+            .card { @apply bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6; }
+            .tbl { @apply w-full text-sm text-left; }
+            .tbl thead { @apply bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700; }
+            .tbl th { @apply px-5 py-3.5; }
+            .tbl tbody { @apply divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300; }
+            .tbl td { @apply px-5 py-3 align-top; }
+            .tbl td.k { @apply font-semibold text-slate-900 dark:text-white; }
+            .note-amber { @apply mb-4 px-4 py-3 rounded-xl text-sm bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60; }
+            .note-sky { @apply mb-4 px-4 py-3 rounded-xl text-sm bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 border border-sky-200 dark:border-sky-800/60; }
+            .note-rose { @apply mb-4 px-4 py-3 rounded-xl text-sm bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800/60; }
+            .code-wrap { @apply relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 shadow-sm mb-4; }
+            .code-bar { @apply flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700; }
+            .code-wrap pre { @apply p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed; }
+            .copy-btn { @apply flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition; }
+            .toc-link { @apply block px-3 py-2 rounded-r-lg border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition; }
+            .toc-sub { @apply block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition; }
+            .box { @apply bg-white dark:bg-slate-900 border rounded-lg p-2.5; }
+        }
+    </style>
     <style>
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
-        }
-        .dark ::-webkit-scrollbar-thumb {
-            background: #475569;
-        }
-        
-        /* Print Styles for clean PDF export */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
         @media print {
-            .no-print {
-                display: none !important;
-            }
-            body {
-                background: white !important;
-                color: #0f172a !important;
-            }
-            .print-full {
-                margin-left: 0 !important;
-                max-width: 100% !important;
-                padding: 0 !important;
-            }
-            .page-break-inside-avoid {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
+            .no-print { display: none !important; }
+            body { background: white !important; color: #0f172a !important; }
+            .print-full { margin-left: 0 !important; max-width: 100% !important; padding: 0 !important; }
+            .card, .page-break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
         }
-
-        /* Active sidebar link highlight */
-        .toc-link.active {
-            color: #e95420;
-            border-left-color: #e95420;
-            font-weight: 600;
-            background-color: rgba(233, 84, 32, 0.08);
-        }
-        .dark .toc-link.active {
-            color: #fb923c;
-            border-left-color: #fb923c;
-            background-color: rgba(251, 146, 60, 0.12);
-        }
+        .toc-link.active, .toc-sub.active { color: #e95420; border-left-color: #e95420; font-weight: 600; background-color: rgba(233,84,32,0.08); }
+        .dark .toc-link.active, .dark .toc-sub.active { color: #fb923c; border-left-color: #fb923c; background-color: rgba(251,146,60,0.12); }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-200 font-sans antialiased transition-colors duration-200">
@@ -93,7 +75,7 @@
             <button id="mobile-menu-btn" aria-label="เปิดเมนู" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
-            <span class="font-bold text-slate-900 dark:text-white text-sm truncate">AR Monster Raid (Ubuntu VM)</span>
+            <span class="font-bold text-slate-900 dark:text-white text-sm truncate">AR Monster Run</span>
         </div>
         <div class="flex items-center gap-1.5">
             <button onclick="window.print()" title="พิมพ์ / บันทึกเป็น PDF" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -106,506 +88,438 @@
         </div>
     </header>
 
-    <!-- Mobile Sidebar Overlay -->
     <div id="mobile-overlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden lg:hidden no-print"></div>
 
-    <!-- Layout Container -->
     <div class="flex min-h-screen">
-        <!-- Sticky Sidebar TOC -->
         <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-screen overflow-y-auto bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col no-print">
             <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
                     <div class="text-xs font-semibold uppercase tracking-wider text-ubuntu-500 dark:text-orange-400">Ubuntu 24.04 LTS Edition</div>
-                    <div class="text-base font-bold text-slate-900 dark:text-white mt-0.5">AR Monster Raid</div>
+                    <div class="text-base font-bold text-slate-900 dark:text-white mt-0.5">AR Monster Run</div>
                 </div>
                 <button id="close-mobile-menu" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-
-            <!-- TOC Links -->
             <nav class="flex-1 p-4 space-y-1 text-sm">
-                <a href="#overview" class="toc-link block px-3 py-2 rounded-r-lg border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">ภาพรวมโปรเจกต์</a>
-                <a href="#section-1" class="toc-link block px-3 py-2 rounded-r-lg border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">1. โครงสร้างระบบ (Architecture)</a>
-                <a href="#folder-structure" class="toc-link block pl-6 pr-3 py-1.5 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">• โครงสร้างโฟลเดอร์บน Ubuntu</a>
-                <a href="#section-2" class="toc-link block px-3 py-2 rounded-r-lg border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">2. การทำงานของระบบ (Workflow)</a>
-                <a href="#section-3" class="toc-link block px-3 py-2 rounded-r-lg border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">3. สรุปเทคโนโลยีและการออกแบบ</a>
+                <a href="#overview" class="toc-link">ภาพรวมโปรเจกต์</a>
+                <a href="#section-1" class="toc-link">1. กติกาเกม</a>
                 <div class="pl-3 space-y-0.5 border-l border-slate-200 dark:border-slate-800 ml-3 my-1">
-                    <a href="#topic-1" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">1) ภาษาและเทคโนโลยี Full-Stack</a>
-                    <a href="#topic-2" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">2) Database และ Cache (Redis)</a>
-                    <a href="#topic-3" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">3) การออกแบบ API แยก Module</a>
-                    <a href="#topic-4" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">4) ข้อดี – ข้อจำกัดของระบบ</a>
-                    <a href="#topic-5" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">5) ความปลอดภัย (UFW &amp; Anti-Cheat)</a>
-                    <a href="#topic-6" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">6) Production (Cloudflare + Nginx)</a>
-                    <a href="#topic-7" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">7) จัดการ Process ด้วย PM2</a>
-                    <a href="#topic-8" class="toc-link block px-3 py-1 rounded-r-lg border-l-2 border-transparent text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">8) Backup ด้วย Bash + Cron</a>
+                    <a href="#rules" class="toc-sub">1.1 โจทย์ 6 ข้อ → กติกา</a>
+                    <a href="#formula" class="toc-sub">1.2 สูตรและตัวเลข</a>
+                    <a href="#win" class="toc-sub">1.3 การชนะและอันดับ</a>
                 </div>
-                <a href="#section-4" class="toc-link block px-3 py-2 rounded-r-lg border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">4. สเปกและการติดตั้ง Ubuntu VM</a>
-                <a href="#section-5" class="toc-link block px-3 py-2 rounded-r-lg border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">5. ส่วนเพิ่มเติม v1.1 (เสียง/ควิซ/สกิล)</a>
+                <a href="#section-2" class="toc-link">2. โครงสร้างระบบ</a>
+                <div class="pl-3 space-y-0.5 border-l border-slate-200 dark:border-slate-800 ml-3 my-1">
+                    <a href="#env" class="toc-sub">2.1 สภาพแวดล้อมและค่าที่แยก</a>
+                    <a href="#folder-structure" class="toc-sub">2.2 โครงสร้างโฟลเดอร์</a>
+                    <a href="#names" class="toc-sub">2.3 ชื่อในโค้ดที่สืบทอดมา</a>
+                </div>
+                <a href="#section-3" class="toc-link">3. การทำงานของระบบ</a>
+                <a href="#section-4" class="toc-link">4. ฝั่ง Server: API, Redis, DB</a>
+                <a href="#section-5" class="toc-link">5. หน้าจอและเสียง</a>
+                <a href="#section-6" class="toc-link">6. ความปลอดภัยและกันโกง</a>
+                <a href="#section-7" class="toc-link">7. Deploy: Nginx, Tunnel, PM2, Backup</a>
+                <a href="#section-8" class="toc-link">8. ทรัพยากรและความเสี่ยง</a>
+                <a href="#section-9" class="toc-link">9. ลำดับงานและการตัดสินใจ</a>
             </nav>
-
-            <!-- Sidebar Actions -->
             <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                <button onclick="window.print()" class="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-xl bg-ubuntu-500 hover:bg-ubuntu-600 text-white shadow-sm transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                    พิมพ์ / บันทึกเป็น PDF
-                </button>
+                <button onclick="window.print()" class="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-xl bg-ubuntu-500 hover:bg-ubuntu-600 text-white shadow-sm transition">พิมพ์ / บันทึกเป็น PDF</button>
                 <button id="theme-toggle" class="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
-                    <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                    <svg class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                     <span class="dark:hidden">โหมดกลางคืน (Dark)</span>
                     <span class="hidden dark:inline">โหมดกลางวัน (Light)</span>
                 </button>
             </div>
         </aside>
 
-        <!-- Main Content -->
         <main class="flex-1 min-w-0 px-4 sm:px-8 lg:px-12 py-8 lg:py-12 max-w-5xl mx-auto print-full">
-            
-            <!-- Hero Header -->
-            <section id="overview" class="mb-12 pb-8 border-b border-slate-200 dark:border-slate-800">
+
+            <!-- Overview -->
+            <section id="overview" class="mb-12 pb-8 border-b border-slate-200 dark:border-slate-800 scroll-mt-20">
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-950/60 text-ubuntu-600 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/70 mb-4">
                     <span class="w-2 h-2 rounded-full bg-ubuntu-500 animate-pulse"></span>
-                    Technical Blueprint • Ubuntu 24.04 LTS + Nginx + PM2 Edition
+                    Technical Blueprint • v2.0 • Ubuntu 24.04 LTS + Nginx + PM2
                 </div>
-                <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight">
-                    AR Monster Raid: ตีบอสกลางออฟฟิศ — Technical Blueprint
-                </h1>
+                <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight">AR Monster Run: แข่งวิ่งกลางออฟฟิศ — Technical Blueprint</h1>
+                <div class="note-amber mt-4">
+                    <strong>สถานะ (21 ธ.ค. 2026):</strong> กติกาและสมดุลยืนยันแล้ว (ข้อ 9.2–9.3) · <strong>R0–R3</strong> เสร็จบน dev (DB <code class="c">ar_run</code> สร้างแล้ว, smoke ผ่านทั้งหมด, E2E มือถือ/ทีวี/Admin ผ่าน) · <strong>R4</strong> load test เขียนใหม่ ผ่านบน dev เหลือ 300 คนบน VM + ซ้อมจริง · <strong>R5</strong> รอสั่ง (ไฟล์ infra พร้อม, deploy.sh ยังล็อก) ค่าตัวเลขทั้งหมดเป็นค่าตั้งต้นสำหรับซ้อม ปรับได้ใน <code class="c">.env</code> / หน้า Admin
+                </div>
                 <p class="mt-4 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed">
-                    เอกสารสรุปโครงสร้างระบบ ขั้นตอนการทำงาน และแนวทางการติดตั้งบน <strong>Ubuntu 24.04 LTS (VM)</strong> ด้วย <strong>Node.js, PostgreSQL, Nginx และ PM2</strong> สำหรับเว็บแอปเกมตีบอสด้วยเทคโนโลยี WebAR ตั้ง <strong>"บอสดิจิทัล"</strong> ขนาดใหญ่ไว้ตรงโถงกลางหรือห้องประชุมใหญ่ พนักงานเดินมาสแกนป้ายเพื่อเข้าหน้าโจมตี (แตะจอรัวยิงพลัง หรือตอบคำถามควิซสั้นๆ เกี่ยวกับบริษัทเพื่อชาร์จสกิล) ทุกคนช่วยกันลดหลอดเลือดบอสแบบเรียลไทม์บนจอทีวีกลางออฟฟิศ หากปราบบอสได้ทันเวลาจะได้ขนมหรือรางวัลทั้งบริษัท
+                    เว็บแอปเกมแข่งวิ่งแบบกดด้วยมือ พนักงาน<strong>สแกน QR บนจอทีวี</strong> พิมพ์ชื่อ แล้วเปิดกล้องมือถือเป็นฉากหลัง (WebAR) นักวิ่งของตัวเองอยู่ซ้ายจอ <strong>ขวดไหลมาจากขวา</strong> ผู้เล่นกดปุ่มวิ่งและปุ่มกระโดดรัวด้วยสองนิ้วโป้ง แตะเก็บ<strong>ขวดน้ำ</strong>เพื่อเพิ่มพลัง หลบไม่แตะ<strong>ขวดเปล่า/ขวดเบียร์</strong> และตอบควิซเพื่อใช้ <strong>Power ×2</strong> ทุกคนแข่งรายบุคคลบนสนามเดียวกัน จอทีวีกลางออฟฟิศแสดงลู่วิ่ง Top 10 แบบเรียลไทม์ ใครถึงเส้นชัยก่อนชนะ รางวัล Top 3
                 </p>
-
-                <!-- Tech Stack Badges -->
-                <div class="mt-6 flex flex-wrap gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-orange-50 dark:bg-orange-950/50 text-ubuntu-600 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-ubuntu-500"></span>Ubuntu 24.04 LTS
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>React + TypeScript
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Node.js (LTS)
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>PostgreSQL
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>Nginx
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>PM2
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Redis (Optional)
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
-                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Cloudflare Tunnel
-                    </span>
+                <p class="txt mt-3"><strong>หลักการ:</strong> Server ตัดสินทุกอย่าง (ระยะ, ผลของขวด, เวลาถึงเส้นชัย) มือถือเป็นแค่ตัววาดและตัวส่งจำนวนกด ส่งเป็นชุดทุก 1 วินาทีเพื่อให้ VM 2 vCPU รับได้ อันดับอยู่ใน Redis ZSET และกระจายขึ้นจอทีวีผ่าน Pub/Sub + WebSocket</p>
+                <div class="mt-6 flex flex-wrap gap-2 text-xs font-medium">
+                    <span class="px-3 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/50 text-ubuntu-600 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60">Ubuntu 24.04 LTS</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60">React + TypeScript + Vite</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">Node.js 22 LTS</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">PostgreSQL (ar_run)</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">Redis + Lua (prefix run:)</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60">Nginx :8082</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">PM2</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">Cloudflare Tunnel</span>
                 </div>
             </section>
 
-            <!-- Section 1: System Architecture -->
+            <!-- Section 1: Rules -->
             <section id="section-1" class="mb-14 scroll-mt-20">
-                <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3 mb-4">
-                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-ubuntu-500 text-white text-sm font-bold">1</span>
-                    โครงสร้างระบบ (System Architecture)
-                </h2>
-                <p class="text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
-                    ระบบทำงานแบบ <strong>Modular Microservices</strong> โดยใช้ <strong>Cloudflare Tunnel</strong> เป็นด่านหน้าเพื่อความปลอดภัยสูงสุด (ไม่ต้องเปิด Inbound Port 80/443 บน Firewall บริษัท), ใช้ <strong>Nginx</strong> ทำหน้าที่เป็น Web Server / Reverse Proxy API Gateway และใช้ <strong>PM2</strong> จัดการ Node.js Microservices ทั้ง 5 ตัวภายในเครื่อง Ubuntu VM
-                </p>
+                <h2 class="sec-h"><span class="sec-n">1</span>กติกาเกม</h2>
 
-                <!-- Visual Architecture Diagram -->
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-8 shadow-sm mb-8 page-break-inside-avoid">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-6 text-center">แผนภาพสถาปัตยกรรมระบบ (AR Monster Raid — Ubuntu 24.04 LTS VM)</div>
-                    
-                    <div class="flex flex-col items-center space-y-3">
-                        <!-- Layer 1: Clients -->
-                        <div class="w-full max-w-lg bg-slate-50 dark:bg-slate-800/80 border-2 border-slate-300 dark:border-slate-700 rounded-xl p-4 text-center shadow-sm">
-                            <div class="flex items-center justify-center gap-2 font-semibold text-slate-900 dark:text-white">
-                                <svg class="w-5 h-5 text-ubuntu-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                มือถือพนักงาน (สแกนตีบอส &amp; ควิซ) / จอทีวีกลางออฟฟิศ
-                            </div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">WebAR Camera &amp; Realtime Display (หลอดเลือดบอส &amp; Top Damage Dealer)</div>
-                        </div>
+                <h3 id="rules" class="sub-h scroll-mt-20">1.1 โจทย์ 6 ข้อ → กติกา</h3>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>โจทย์</th><th>กติกา</th><th>ฝั่ง Server (ห้ามเชื่อ Client)</th></tr></thead>
+                        <tbody>
+                            <tr><td class="k">1. กดวิ่งเร็ว</td><td>ปุ่ม <strong>วิ่ง</strong> (ล่างขวา) แตะรัว 1 แตะ = 1 ก้าว ยิ่งแตะเร็วยิ่งวิ่งเร็ว</td><td>ระยะ = จำนวนแตะที่ Server ยอมรับ × <code class="c">METERS_PER_TAP</code> × ตัวคูณ Power Level × ตัวคูณ Power ×2 จำนวนกดรวมรับไม่เกิน <code class="c">MAX_TAPS_PER_SEC</code> × เวลาจริงที่ผ่านไป</td></tr>
+                            <tr><td class="k">2. กระโดด (รัว)</td><td>ปุ่ม <strong>กระโดด</strong> (ล่างซ้าย) เป็นปุ่มกดรัวปุ่มที่ 2 ได้ระยะต่อครั้งมากกว่าก้าววิ่ง ใช้สองนิ้วโป้งกดสลับกับปุ่มวิ่ง ไม่มีการกระโดดหลบสิ่งกีดขวาง</td><td>Client ส่ง <code class="c">taps</code> / <code class="c">jumps</code> แยกกันในชุดเดียว Server รวมสองปุ่มแล้วจำกัดที่เพดานรวม และจำกัดกระโดดเอง <code class="c">MAX_JUMPS_PER_SEC</code> (ส่วนเกินนับเป็นก้าววิ่ง) กันไม่ให้ทุกคนกดแต่ปุ่มกระโดด</td></tr>
+                            <tr><td class="k">3. Power ×2</td><td>ตอบควิซถูก → ได้ 1 charge → กดปุ่ม <strong>Power ×2</strong> (กลางล่าง) วิ่งเร็วขึ้นเท่าตัว <code class="c">POWER_X2_SEC=8</code> วินาที ใช้ซ้ำได้เมื่อชาร์จใหม่</td><td>ตรวจคำตอบที่ Server, charge อยู่ใน Redis, บัฟเป็น key TTL <code class="c">buff:{playerId}</code> ตัวคูณคำนวณใน <code class="c">/tap</code> เท่านั้น cooldown ตอบควิซ 15 วินาทีต่อคน</td></tr>
+                            <tr><td class="k">4. ขวดไหลมา ×2 ความเร็ว</td><td>ขวดเลื่อนจากขวาไปซ้ายด้วยความเร็ว <strong>2 เท่าของฉากหลัง</strong> เห็นล่วงหน้า ~2 วินาทีก่อนถึงตัวนักวิ่ง (<code class="c">BOTTLE_TRAVEL_MS=2000</code>)</td><td>Server สร้างตารางขวดตอนเริ่มรอบจาก seed <code class="c">{id, type, tHit}</code> ทุกคนเจอชุดเดียวกัน ส่งให้ Client ทีละช่วง ~5 วินาทีข้างหน้า (กันบอทอ่านทั้งรอบ)</td></tr>
+                            <tr><td class="k">5. กดน้ำ คนมือไวจะแซง</td><td><strong>แตะที่ขวดน้ำ</strong>บนจอเพื่อเก็บ → <strong>Power Level +1</strong> ทักษะมือและสายตาสร้างความต่างได้ ไม่ใช่แค่แตะรัวเก่ง ไม่มี rubber-band ช่วยคนตามหลัง</td><td>เก็บได้คนละครั้งต่อขวด (<code class="c">SADD got:{playerId}</code> คืน 0 = ซ้ำ) ต้องแตะในช่วงที่ขวดมองเห็นได้ ± tolerance 300–400ms</td></tr>
+                            <tr><td class="k">6. ขวดน้ำเปล่า / ขวดเบียร์ พลังลด 1 / 2</td><td>เป็น <strong>กับดัก</strong>: เผลอแตะขวดเปล่า <strong>−1</strong>, ขวดเบียร์ <strong>−2</strong> Power Level (ต่ำสุด 0) นักวิ่งชะลอ ถ้าไม่แตะปล่อยผ่านไม่เสียอะไร</td><td>ขวดทุกแบบใช้ event <code class="c">collect</code> เดียวกัน Server ดูประเภทจากตารางขวดเองแล้วคิดผล (+1 / −1 / −2) Client ส่งประเภทมาไม่ได้</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+                <p class="txt"><strong>Power Level</strong> = พลังของนักวิ่ง สเกล 0–5 เริ่มที่ 3 เป็นตัวคูณความเร็วพื้นฐาน เก็บใน Redis ต่อผู้เล่นต่อรอบ</p>
 
-                        <!-- Arrow -->
-                        <div class="flex flex-col items-center">
-                            <span class="text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">HTTPS / TLS 1.3 + WebSocket/SSE</span>
-                            <svg class="w-5 h-5 text-slate-400 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-                        </div>
+                <h3 id="formula" class="sub-h scroll-mt-20">1.2 สูตรและตัวเลขตั้งต้น</h3>
+                <div class="code-wrap"><pre><code>ระยะต่อชุด (ซม.) = (taps × METERS_PER_TAP + jumps × METERS_PER_JUMP) × 100
+                   × powerMult(level) × (Power ×2 ? 2 : 1)          ← คิดแยกเป็นช่วงตามเวลาที่ level/บัฟเปลี่ยน
+เพดาน:            taps + jumps ≤ MAX_TAPS_PER_SEC × วินาทีจริง
+                  jumps ≤ MAX_JUMPS_PER_SEC × วินาทีจริง (ส่วนเกินคิดเป็น taps)
 
-                        <!-- Layer 2: Cloudflare -->
-                        <div class="w-full max-w-xl bg-amber-50 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700/70 rounded-xl p-4 text-center shadow-sm">
-                            <div class="flex items-center justify-center gap-2 font-bold text-amber-800 dark:text-amber-300">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
-                                Cloudflare Edge Network
-                            </div>
-                            <div class="mt-2 flex flex-wrap justify-center gap-1.5 text-xs">
-                                <span class="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">DNS</span>
-                                <span class="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">WAF</span>
-                                <span class="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">DDoS Protection</span>
-                                <span class="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">Cache Static 3D/AR</span>
-                            </div>
-                        </div>
+powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม) | 4 → 1.2 | 5 → 1.4
+ผลของขวด:  น้ำ +1 | ขวดเปล่า −1 | เบียร์ −2   (clamp 0..5)
+สัดส่วนขวด: น้ำ 50% | ขวดเปล่า 30% | เบียร์ 20%   ห่างกันเฉลี่ย ~2.5 วินาที (BOTTLE_GAP_MS)
+ตัวคูณรวมสูงสุด = 1.4 × 2 = ×2.8 (cap 3 ใน config)</code></pre></div>
 
-                        <!-- Arrow -->
-                        <div class="flex flex-col items-center">
-                            <span class="text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-orange-100/70 dark:bg-orange-950/60 text-ubuntu-600 dark:text-orange-300 border border-orange-200 dark:border-orange-800">Encrypted Tunnel (cloudflared ไม่เปิด Inbound Port 80/443)</span>
-                            <svg class="w-5 h-5 text-slate-400 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-                        </div>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>ตัวแปร .env</th><th>ค่าเดิม (R1 แรก)</th><th>ค่าที่ใช้ (ยืนยันแล้ว)</th><th>ความหมาย</th></tr></thead>
+                        <tbody>
+                            <tr><td><code class="c">METERS_PER_TAP</code></td><td>0.5</td><td><strong>0.3</strong></td><td>เมตรต่อก้าววิ่ง</td></tr>
+                            <tr><td><code class="c">METERS_PER_JUMP</code></td><td>0.6</td><td><strong>0.4</strong></td><td>เมตรต่อการกระโดด</td></tr>
+                            <tr><td><code class="c">MAX_JUMPS_PER_SEC</code></td><td>— (ไม่มี)</td><td><strong>3</strong></td><td>เพดานกระโดดภายในเพดานรวม (ทำแล้วใน <code class="c">lua/tap.lua</code>)</td></tr>
+                            <tr><td><code class="c">MAX_TAPS_PER_SEC</code></td><td>10</td><td>10</td><td>เพดานกดรวมสองปุ่ม</td></tr>
+                            <tr><td><code class="c">POWER_START</code> / <code class="c">POWER_MAX</code></td><td>3 / 5</td><td>3 / 5</td><td>Power Level เริ่มต้น / สูงสุด</td></tr>
+                            <tr><td><code class="c">POWER_X2_SEC</code></td><td>8</td><td>8</td><td>ระยะเวลาบัฟ Power ×2</td></tr>
+                            <tr><td><code class="c">BOTTLE_TRAVEL_MS</code> / <code class="c">BOTTLE_GAP_MS</code></td><td>2000 / 2500</td><td>2000 / 2500</td><td>เวลาขวดวิ่งข้ามจอ / ระยะห่างเฉลี่ย</td></tr>
+                            <tr><td><code class="c">TAP_SEND_EVERY_MS</code></td><td>1000</td><td>1000</td><td>ส่งชุดข้อมูลทุก 1 วินาที</td></tr>
+                            <tr><td><code class="c">FINISHERS_TO_END</code></td><td>10</td><td>10</td><td>จบรอบเมื่อมีคนถึงเส้นชัยครบ</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+                <p class="txt">สนาม (ความยาว, เวลา, ความถี่ขวด) ตั้งที่หน้า Admin: ค่าเริ่มต้น <strong>200 เมตร / 120 วินาที</strong> ความถี่ขวดตั้งต่อสนามได้ (คอลัมน์ <code class="c">bosses.bottle_gap_ms</code> 800–20000 ms ว่าง = <code class="c">BOTTLE_GAP_MS</code>)</p>
+                <p class="txt">เพดานคิดแบบ <strong>ปัดลง + ยกเศษเวลาไปชุดถัดไป</strong> (ไม่ปัดขึ้น) บอทที่ส่งถี่ทุก 100 ms จึงได้ไม่เกิน 10 ครั้ง/วินาทีจริง (load test: ~9.3)</p>
 
-                        <!-- Layer 3: Ubuntu 24.04 LTS VM Boundary -->
-                        <div class="w-full rounded-2xl border-2 border-dashed border-ubuntu-500/70 dark:border-orange-500/60 bg-orange-50/40 dark:bg-orange-950/15 p-4 sm:p-6">
-                            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                                <span class="text-xs font-bold uppercase tracking-wider text-ubuntu-600 dark:text-orange-300 flex items-center gap-1.5">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/></svg>
-                                    Ubuntu 24.04 LTS VM (UFW Firewall)
-                                </span>
-                                <span class="text-[11px] font-mono text-purple-700 dark:text-purple-300 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800">PM2 + Nginx</span>
-                            </div>
+                <h3 class="sub-h">1.2.1 สมดุลสองปุ่ม (ยืนยันแล้ว 21 ธ.ค. ใช้ในโค้ดแล้ว)</h3>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>ปัญหาของค่า R1</th><th>ผล</th><th>ข้อเสนอ</th></tr></thead>
+                        <tbody>
+                            <tr><td>กระโดด 0.6 ม. &gt; วิ่ง 0.5 ม. แต่ใช้เพดานรวมเดียวกัน</td><td>กดแต่ปุ่มกระโดดคุ้มกว่าเสมอ ปุ่มวิ่งไม่มีความหมาย</td><td><code class="c">MAX_JUMPS_PER_SEC=3</code> กระโดดยังได้ระยะต่อครั้งมากกว่า แต่ต้องกดวิ่งด้วยถึงจะเร็วสุด</td></tr>
+                            <tr><td>ฐานคิดเดิมนับนิ้วเดียว 4–5 ครั้ง/วินาที</td><td>สองนิ้วโป้งสลับกันได้ ~7–10 ครั้ง/วินาที → 200 ม. ใช้แค่ ~40–55 วินาที มีคนถึงเส้นชัยครบ 10 คนในไม่ถึงนาที</td><td>คงสนาม 200 ม. / 120 วินาที แต่ลดเป็นวิ่ง 0.3 ม. / กระโดด 0.4 ม.</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+                <ul class="ul">
+                    <li>คนทั่วไป (~7 ครั้ง/วินาที = วิ่ง 5 + กระโดด 2) ≈ 1.5 + 0.8 = <strong>2.3 ม./วินาที → ~87 วินาที</strong> ที่ Power Level 3</li>
+                    <li>คนกดเก่ง (10 ครั้ง/วินาที = วิ่ง 7 + กระโดด 3) ≈ 2.1 + 1.2 = <strong>3.3 ม./วินาที → ~61 วินาที</strong> ถ้าเก็บน้ำถึง Level 5 และใช้ Power ×2 จะเร็วกว่านี้ชัด ตรงกับโจทย์ข้อ 5</li>
+                    <li>คนแตะขวดเบียร์บ่อยจนเหลือ Level 0 (×0.4) ≈ 0.9 ม./วินาที ไม่ถึงเส้นชัยใน 120 วินาที เห็นผลของกับดักชัด</li>
+                    <li>เพดานรวม 10 ครั้ง/วินาทีอาจตัดคนจริงที่กดเร็วมาก (12+) ดูจาก log ตอนซ้อม R4 ถ้าชนเพดานบ่อย ขยับเป็น 12 แล้วลด <code class="c">METERS_PER_TAP</code> ตาม</li>
+                    <li>ต้องปรับอีกครั้งหลังซ้อมจริง 20–30 คน โดยดู 3 ค่า: เวลาเฉลี่ยถึงเส้นชัย, สัดส่วนคนที่ถึงภายในเวลา, Power Level เฉลี่ยตอนจบ</li>
+                </ul>
 
-                            <div class="flex flex-col items-center space-y-3">
-                                <!-- cloudflared -->
-                                <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-center shadow-sm">
-                                    <div class="font-mono text-sm font-semibold text-slate-900 dark:text-white">cloudflared</div>
-                                    <div class="text-[11px] text-slate-500 dark:text-slate-400">service (รับ Tunnel ส่งต่อไปยัง Nginx :8080)</div>
-                                </div>
-
-                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-
-                                <!-- Nginx API Gateway -->
-                                <div class="w-full bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 rounded-xl p-4 shadow-sm">
-                                    <div class="text-center mb-3">
-                                        <div class="font-bold text-teal-900 dark:text-teal-200">Nginx Web Server / Reverse Proxy API Gateway <span class="font-mono text-xs ml-1 px-1.5 py-0.5 rounded bg-teal-200/70 dark:bg-teal-900 text-teal-900 dark:text-teal-200">:8080</span></div>
-                                        <div class="text-[11px] text-teal-700 dark:text-teal-400 mt-0.5">เสิร์ฟ React Build, ทำ Rate Limiting ป้องกัน Bot และกระจาย Path ไปยัง PM2 Node.js Microservices</div>
-                                    </div>
-
-                                    <!-- Routes Grid -->
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3">
-                                        <div class="bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 rounded-lg p-2.5">
-                                            <div class="font-mono text-xs font-semibold text-sky-600 dark:text-sky-400">/</div>
-                                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 mt-0.5">React + TypeScript Build</div>
-                                            <div class="font-mono text-[11px] text-slate-500">/var/www/ar-raid/dist</div>
-                                        </div>
-                                        <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5">
-                                            <div class="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">/api/auth/*</div>
-                                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 mt-0.5">Auth Service (PM2)</div>
-                                            <div class="font-mono text-[11px] text-slate-500">Node.js :3001</div>
-                                        </div>
-                                        <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5">
-                                            <div class="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">/api/boss/*</div>
-                                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 mt-0.5">Boss &amp; Quiz Service (PM2)</div>
-                                            <div class="font-mono text-[11px] text-slate-500">Node.js :3002</div>
-                                            <div class="text-[10px] text-slate-400 mt-0.5">ข้อมูลบอส, HP, ควิซชาร์จสกิล, .mind</div>
-                                        </div>
-                                        <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5">
-                                            <div class="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">/api/attack/*</div>
-                                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 mt-0.5">Attack &amp; Anti-Cheat (PM2)</div>
-                                            <div class="font-mono text-[11px] text-slate-500">Node.js :3003 (2x Cluster)</div>
-                                            <div class="text-[10px] text-slate-400 mt-0.5">รับดาเมจ/สกิล, Cooldown, หัก HP</div>
-                                        </div>
-                                        <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5">
-                                            <div class="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">/api/raid-status</div>
-                                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 mt-0.5">Realtime Boss Broadcast (PM2)</div>
-                                            <div class="font-mono text-[11px] text-slate-500">Node.js :3004 (WS/SSE)</div>
-                                            <div class="text-[10px] text-slate-400 mt-0.5">HP บอส, เวลา, Top Damage ขึ้นจอทีวี</div>
-                                        </div>
-                                        <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5">
-                                            <div class="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">/api/admin/*</div>
-                                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 mt-0.5">Backoffice Service (PM2)</div>
-                                            <div class="font-mono text-[11px] text-slate-500">Node.js :3005</div>
-                                            <div class="text-[10px] text-slate-400 mt-0.5">ตั้งค่าบอส, ควิซ, เริ่ม/หยุดชั่วคราว/สิ้นสุด, สรุปผล</div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-
-                                <!-- Database, Cache & Backup Row -->
-                                <div class="w-full grid grid-cols-1 md:grid-cols-3 gap-3">
-                                    <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 rounded-xl p-3.5 text-center shadow-sm">
-                                        <div class="font-bold text-blue-900 dark:text-blue-200 text-sm">PostgreSQL</div>
-                                        <div class="font-mono text-xs text-blue-700 dark:text-blue-400 mt-1">127.0.0.1:5432</div>
-                                        <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">ฐานข้อมูลหลัก (พนักงาน, บอส, ควิซ, Logs)</div>
-                                    </div>
-                                    <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-xl p-3.5 text-center shadow-sm">
-                                        <div class="font-bold text-rose-900 dark:text-rose-200 text-sm">Redis (Optional - แนะนำมาก)</div>
-                                        <div class="font-mono text-xs text-rose-700 dark:text-rose-400 mt-1">127.0.0.1:6379</div>
-                                        <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Boss HP Atomic DECRBY &amp; Top Damage ZSET</div>
-                                    </div>
-                                    <div class="bg-purple-50 dark:bg-purple-950/40 border border-purple-300 dark:border-purple-800 rounded-xl p-3.5 text-center shadow-sm">
-                                        <div class="font-bold text-purple-900 dark:text-purple-200 text-sm">Bash Script + Cron</div>
-                                        <div class="font-mono text-xs text-purple-700 dark:text-purple-400 mt-1">/var/backups/ar-raid</div>
-                                        <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">สำรองต่อไป NAS / S3 / Drive</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Folder Structure -->
-                <div id="folder-structure" class="scroll-mt-20">
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">โครงสร้างโฟลเดอร์แนะนำบน Ubuntu</h3>
-                    <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
-                        <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                            <span class="text-xs font-mono text-slate-300">Ubuntu Directory Structure</span>
-                            <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                <span>คัดลอก</span>
-                            </button>
-                        </div>
-                        <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code>/var/www/ar-raid/
-└── dist/                          # ไฟล์ Build ของ React + TypeScript (เสิร์ฟโดย Nginx)
-
-/opt/ar-raid/
-├── ecosystem.config.cjs           # ไฟล์ตั้งค่า PM2 จัดการทั้ง 5 Node.js Services
-└── services/
-    ├── auth-service/              # Node.js (Port 3001) + .env (chmod 600)
-    ├── boss-service/              # Node.js (Port 3002) + .env
-    ├── attack-service/            # Node.js (Port 3003) + .env
-    ├── raid-status-service/       # Node.js (Port 3004) + .env
-    └── admin-service/             # Node.js (Port 3005) + .env
-
-/var/backups/ar-raid/              # โฟลเดอร์เก็บไฟล์ Backup (.backup) จาก pg_dump
-/etc/nginx/sites-available/ar-raid # ไฟล์ตั้งค่า Nginx Reverse Proxy / API Gateway
-/etc/cloudflared/config.yml        # ไฟล์ตั้งค่า Cloudflare Tunnel
-/usr/local/bin/backup-ar-raid.sh   # สคริปต์ Bash สำรองข้อมูลอัตโนมัติ</code></pre>
-                    </div>
-                </div>
+                <h3 id="win" class="sub-h scroll-mt-20">1.3 การชนะและอันดับ</h3>
+                <ul class="ul">
+                    <li><strong>จบรอบ</strong> เมื่อหมดเวลา หรือมีคนถึงเส้นชัยครบ <code class="c">FINISHERS_TO_END</code> คน แล้ว publish <code class="c">race_end</code></li>
+                    <li><strong>อันดับ:</strong> คนถึงเส้นชัยเรียงตามเวลาถึงก่อน ตามด้วยคนไม่ถึงเรียงตามระยะ รางวัล <strong>Top 3</strong></li>
+                    <li><strong>เวลาถึงเส้นชัย</strong> คำนวณที่ Server แบบ interpolate ภายในชุด (ไม่ใช่เวลาที่ request มาถึง) คนที่ Wi-Fi ช้าจะไม่เสียเปรียบ ถ้าเวลาเท่ากันระดับมิลลิวินาที คนที่ request เข้าก่อนได้อันดับก่อน (<code class="c">ZADD NX</code> ทำให้ลำดับคงที่)</li>
+                    <li>หลังถึงเส้นชัย ผู้เล่นกดต่อไม่ได้ระยะเพิ่ม หน้าจอมือถือแสดงอันดับและรอผลรวม</li>
+                </ul>
             </section>
 
-            <!-- Section 2: System Workflow -->
+            <!-- Section 2: Architecture -->
             <section id="section-2" class="mb-14 scroll-mt-20">
-                <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3 mb-6">
-                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-ubuntu-500 text-white text-sm font-bold">2</span>
-                    การทำงานของระบบ (System Workflow)
-                </h2>
+                <h2 class="sec-h"><span class="sec-n">2</span>โครงสร้างระบบ (System Architecture)</h2>
+                <p class="txt">Modular Microservices 5 ตัวบน Node.js รันด้วย PM2 บน Ubuntu VM <code class="c">192.168.100.88</code> ใช้ <strong>Cloudflare Tunnel</strong> ที่ติดตั้งบนเครื่อง <code class="c">192.168.100.100</code> (ไม่ติดตั้ง cloudflared บน .88) ส่งต่อเข้า <strong>Nginx :8082</strong> ซึ่งเป็น Web Server + API Gateway ฐานข้อมูล PostgreSQL อยู่ที่เครื่อง <code class="c">192.168.100.99:5433</code> ส่วน Redis อยู่บน VM ใช้ร่วมกับระบบอื่นโดยมี prefix <code class="c">run:</code> ครอบทุก key</p>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col page-break-inside-avoid">
-                        <div class="w-9 h-9 rounded-xl bg-orange-100 dark:bg-orange-900/50 text-ubuntu-600 dark:text-orange-300 font-bold flex items-center justify-center mb-3">1</div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-sm mb-2">เข้าสู่ระบบ</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            ล็อกอินผ่าน <strong>Auth Service</strong> (SSO บริษัทหรือรหัสพนักงาน) ผ่าน Cloudflare Tunnel (HTTPS) เพื่อรับ <strong>JWT Token</strong>
-                        </p>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-8 shadow-sm mb-8 page-break-inside-avoid">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-6 text-center">แผนภาพสถาปัตยกรรม AR Monster Run</div>
+                    <div class="flex flex-col items-center space-y-3">
+                        <div class="w-full max-w-lg bg-slate-50 dark:bg-slate-800/80 border-2 border-slate-300 dark:border-slate-700 rounded-xl p-4 text-center">
+                            <div class="font-semibold text-slate-900 dark:text-white">มือถือพนักงาน <code class="c">/play</code> · จอทีวีกลางออฟฟิศ <code class="c">/tv</code> · Admin <code class="c">/admin</code></div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">กล้องเป็นฉากหลัง + ปุ่มวิ่ง/กระโดด/Power ×2 · ลู่วิ่ง Top 10 + QR</div>
+                        </div>
+                        <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">HTTPS + WebSocket · ar-run.ictsmart.co.th</span>
+                        <div class="w-full max-w-xl bg-amber-50 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700/70 rounded-xl p-4 text-center">
+                            <div class="font-bold text-amber-800 dark:text-amber-300">Cloudflare Edge</div>
+                            <div class="text-xs text-amber-700 dark:text-amber-300 mt-1">DNS · WAF · DDoS · TLS · Cache ไฟล์ static</div>
+                        </div>
+                        <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-orange-100/70 dark:bg-orange-950/60 text-ubuntu-600 dark:text-orange-300 border border-orange-200 dark:border-orange-800">Encrypted Tunnel (ไม่เปิด Inbound 80/443)</span>
+                        <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-center">
+                            <div class="font-mono text-sm font-semibold text-slate-900 dark:text-white">cloudflared @ 192.168.100.100</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">tunnel <code class="c">ubuntu-server</code> · Public Hostname → http://192.168.100.88:8082</div>
+                        </div>
+                        <div class="w-full rounded-2xl border-2 border-dashed border-ubuntu-500/70 dark:border-orange-500/60 bg-orange-50/40 dark:bg-orange-950/15 p-4 sm:p-6">
+                            <div class="text-xs font-bold uppercase tracking-wider text-ubuntu-600 dark:text-orange-300 mb-4">Ubuntu 24.04 VM 192.168.100.88 (UFW) · user arrun</div>
+                            <div class="bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 rounded-xl p-4">
+                                <div class="text-center font-bold text-teal-900 dark:text-teal-200">Nginx :8082 <span class="text-[11px] font-normal text-teal-700 dark:text-teal-400">(zone/upstream/log ชื่อ run_*)</span></div>
+                                <div class="text-center text-[11px] text-teal-700 dark:text-teal-400 mt-0.5">เสิร์ฟ React build, Rate limit, แจก path ไปยัง service</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3 text-xs">
+                                    <div class="box border-sky-200 dark:border-sky-800"><div class="font-mono font-semibold text-sky-600">/</div><div class="font-semibold">React build</div><div class="font-mono text-[11px] text-slate-500">/var/www/ar-run/dist</div></div>
+                                    <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/auth/*</div><div class="font-semibold">Auth :3021</div><div class="text-[11px] text-slate-500">พิมพ์ชื่อ → JWT, login admin</div></div>
+                                    <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/boss/*</div><div class="font-semibold">Course &amp; Quiz :3022</div><div class="text-[11px] text-slate-500">ข้อมูลสนาม, ควิซ Power ×2</div></div>
+                                    <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/attack/*</div><div class="font-semibold">Run :3023 (Cluster 2x)</div><div class="text-[11px] text-slate-500">session, tap+jump+ขวด, Power ×2</div></div>
+                                    <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/raid-status</div><div class="font-semibold">Race Status :3024 (WS)</div><div class="text-[11px] text-slate-500">Top 10, การกระจายระยะ, event</div></div>
+                                    <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/admin/*</div><div class="font-semibold">Admin :3025</div><div class="text-[11px] text-slate-500">ตั้งสนาม, เริ่ม/หยุด/ต่อ/จบ, สรุปผล</div></div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4 text-center">
+                                <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-xl p-3"><div class="font-bold text-rose-900 dark:text-rose-200 text-sm">Redis (บน VM)</div><div class="font-mono text-xs text-rose-700 dark:text-rose-400">127.0.0.1:6379 · prefix run:</div><div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">ระยะ ZSET, Power, ขวด, Lua, Pub/Sub</div></div>
+                                <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 rounded-xl p-3"><div class="font-bold text-blue-900 dark:text-blue-200 text-sm">PostgreSQL (เครื่องแยก)</div><div class="font-mono text-xs text-blue-700 dark:text-blue-400">192.168.100.99:5433 · ar_run</div><div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">admin, สนาม, ควิซ, log แบบ batch</div></div>
+                                <div class="bg-purple-50 dark:bg-purple-950/40 border border-purple-300 dark:border-purple-800 rounded-xl p-3"><div class="font-bold text-purple-900 dark:text-purple-200 text-sm">Bash + Cron</div><div class="font-mono text-xs text-purple-700 dark:text-purple-400">/var/backups/ar-run</div><div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">pg_dump ทุกคืน → NAS / S3 / Drive</div></div>
+                            </div>
+                        </div>
                     </div>
+                </div>
 
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col page-break-inside-avoid">
-                        <div class="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-bold flex items-center justify-center mb-3">2</div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-sm mb-2">สแกนป้ายบอส &amp; เปิดกล้อง</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            เดินไปที่โถงกลาง/ห้องประชุมใหญ่ ส่องกล้องที่ป้าย Trigger ด้วย <strong>WebAR (MindAR)</strong> เพื่อดึงโมเดล 3D บอสและข้อมูลคำถามควิซจาก <strong>Boss Service</strong>
-                        </p>
-                    </div>
+                <h3 id="env" class="sub-h scroll-mt-20">2.1 สภาพแวดล้อมและค่าที่ต้องแยกจากระบบอื่นบน VM</h3>
+                <div class="note-rose">VM เครื่องนี้มีระบบอื่นรันอยู่ด้วย (พอร์ต 3000–3001, 3011–3015 / Nginx 8080–8081, bookshop, todo-list) ห้ามใช้ DB, Redis key, พอร์ต, user หรือโฟลเดอร์ร่วมกัน <code class="c">assertConfig()</code> ใน <code class="c">services/shared</code> จะปฏิเสธการรันถ้า <code class="c">DB_NAME=raid_db</code> หรือไม่ได้ตั้ง <code class="c">REDIS_PREFIX</code></div>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>รายการ</th><th>ค่า</th><th>สถานะ</th></tr></thead>
+                        <tbody>
+                            <tr><td class="k">โดเมน</td><td><code class="c">ar-run.ictsmart.co.th</code> → Public Hostname ใน tunnel <code class="c">ubuntu-server</code> (เครื่อง .100) → <code class="c">http://192.168.100.88:8082</code> · <code class="c">CORS_ORIGIN</code> = โดเมนนี้</td><td>รอทำ (R5)</td></tr>
+                            <tr><td class="k">พอร์ต service</td><td>3021–3025 ทั้ง dev และ production · Vite dev 5175</td><td>✅ dev</td></tr>
+                            <tr><td class="k">Nginx</td><td>listen 8082 · ชื่อ zone/upstream/log ขึ้นต้น <code class="c">run_</code> · UFW อนุญาต 8082 เฉพาะจาก 192.168.100.100</td><td>รอทำ (R5)</td></tr>
+                            <tr><td class="k">PostgreSQL</td><td>DB <code class="c">ar_run</code> + user <code class="c">run_app</code> บน 192.168.100.99:5433 สร้างจาก <code class="c">db/create-run-db.sql</code></td><td>รอผู้ดูแลรันด้วย postgres</td></tr>
+                            <tr><td class="k">Redis</td><td><code class="c">REDIS_PREFIX=run:</code> ครอบทุก key และ channel ใน <code class="c">keys.js</code> (ไม่ใช้ DB index เพราะ Redis ใช้ร่วมกันทั้งเครื่อง)</td><td>✅ dev</td></tr>
+                            <tr><td class="k">VM</td><td>user <code class="c">arrun</code> · <code class="c">/opt/ar-run</code> · <code class="c">/var/www/ar-run</code> · PM2 ของ user arrun แยกจากระบบอื่น</td><td>รอทำ (R5)</td></tr>
+                            <tr><td class="k">Deploy</td><td><code class="c">infra/deploy.sh</code> ล็อกไว้ไม่ให้รันจนกว่าขั้นฝั่ง VM เสร็จ</td><td>ล็อกอยู่</td></tr>
+                            <tr><td class="k">CLAUDE.md</td><td>อัปเดตค่า DB / VM / โดเมน / ข้อห้ามให้ตรงกับระบบนี้หลังแยกเสร็จ</td><td>รอทำ</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
 
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col page-break-inside-avoid">
-                        <div class="w-9 h-9 rounded-xl bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 font-bold flex items-center justify-center mb-3">3</div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-sm mb-2">โจมตี &amp; ชาร์จสกิล (AR)</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            แตะหน้าจอรัวยิงพลังใส่บอส หรือตอบคำถามควิซสั้นๆ เกี่ยวกับบริษัทเพื่อชาร์จสกิลโจมตีแรง (<strong>Critical / Ultimate / Overdrive / Rally</strong> ดู <a href="#section-5" class="underline">ข้อ 5</a>) บนหน้าจอมือถือ
-                        </p>
-                    </div>
+                <h3 id="folder-structure" class="sub-h scroll-mt-20">2.2 โครงสร้างโฟลเดอร์บน VM</h3>
+                <div class="code-wrap">
+                    <div class="code-bar"><span class="text-xs font-mono text-slate-300">Ubuntu Directory Structure</span><button onclick="copyCode(this)" class="copy-btn"><span>คัดลอก</span></button></div>
+                    <pre><code>/var/www/ar-run/
+└── dist/                          # React + TypeScript build (เสิร์ฟโดย Nginx)
 
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col page-break-inside-avoid">
-                        <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 font-bold flex items-center justify-center mb-3">4</div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-sm mb-2">ส่งดาเมจและกันโกง</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            ส่งคำขอโจมตีพร้อม JWT และค่า <strong>Nonce</strong> ไปที่ <strong>Attack Service</strong> → เช็ก Anti-Cheat (กัน Auto-Clicker/Bot ยิง API รัวเกินมนุษย์กด) แล้วหัก HP บอสแบบ Atomic Transaction
-                        </p>
-                    </div>
+/opt/ar-run/                       # เจ้าของ: user arrun
+├── ecosystem.config.cjs           # PM2 ทั้ง 5 services
+└── services/
+    ├── shared/                    # config, keys (prefix run:), store, Lua scripts
+    ├── auth-service/              # :3021 + .env (chmod 600)
+    ├── boss-service/              # :3022 Course &amp; Quiz (ชื่อโฟลเดอร์สืบทอดมา ดู 2.3)
+    ├── attack-service/            # :3023 Run (cluster 2x)
+    ├── raid-status-service/       # :3024 Race Status (WebSocket)
+    └── admin-service/             # :3025
 
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col page-break-inside-avoid">
-                        <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center mb-3">5</div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-sm mb-2">ลดเลือดบอสเรียลไทม์</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            บันทึก Damage Log ลง <strong>PostgreSQL</strong> และอัปเดต HP + Top Damage ใน <strong>Redis</strong> → <strong>Raid Status Service</strong> ส่งขึ้นจอทีวีกลางทันที เมื่อ HP = 0 จะขึ้น <strong>Victory!</strong> และปลดล็อกรางวัลทั้งบริษัท
-                        </p>
-                    </div>
+/var/backups/ar-run/               # ไฟล์ .backup จาก pg_dump
+/etc/nginx/sites-available/ar-run  # Nginx :8082
+/usr/local/bin/backup-ar-run.sh    # สคริปต์ Backup</code></pre>
+                </div>
+
+                <h3 id="names" class="sub-h scroll-mt-20">2.3 ชื่อในโค้ดที่สืบทอดมา (ไม่มีผลต่อกติกา)</h3>
+                <p class="txt">โค้ดคัดลอกมาจากโปรเจกต์ต้นแบบ จึงยังมีชื่อโฟลเดอร์ / path / ตาราง / key เดิมบางส่วน เอกสารนี้อ้างชื่อตามโค้ดจริงเพื่อให้ค้นหาได้ ความหมายในเกมนี้เป็นไปตามตารางด้านล่าง การเปลี่ยนชื่อเป็นงานเสริมที่ทำทีหลังได้ (ดู 9.1)</p>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>ชื่อในโค้ด</th><th>ความหมายในเกมแข่งวิ่ง</th></tr></thead>
+                        <tbody>
+                            <tr><td><code class="c">boss-service</code>, <code class="c">/api/boss/*</code></td><td>Course &amp; Quiz Service: ข้อมูลสนาม, ควิซ</td></tr>
+                            <tr><td><code class="c">attack-service</code>, <code class="c">/api/attack/*</code></td><td>Run Service: session, ชุดกด, ขวด, Power ×2</td></tr>
+                            <tr><td><code class="c">raid-status-service</code>, <code class="c">/api/raid-status</code></td><td>Race Status: ส่งอันดับขึ้นจอทีวี</td></tr>
+                            <tr><td>ตาราง <code class="c">bosses</code> (<code class="c">max_hp</code>, <code class="c">time_limit</code>)</td><td>สนาม: <code class="c">max_hp</code> = ความยาวสนาม (เมตร), <code class="c">time_limit</code> = เวลาแข่ง</td></tr>
+                            <tr><td>ตาราง <code class="c">raids</code>, key <code class="c">run:raid:{id}:*</code></td><td>รอบการแข่ง</td></tr>
+                            <tr><td>ตาราง <code class="c">damage_logs</code> (<code class="c">damage</code>, <code class="c">kind</code>)</td><td>log การวิ่ง: <code class="c">damage</code> = เซนติเมตรที่ได้, <code class="c">kind</code> = run / jump / water / empty / beer / power / finish (<code class="c">finish</code>: <code class="c">damage</code> = เวลาแข่ง ms)</td></tr>
+                            <tr><td><code class="c">quizzes.skill='power'</code></td><td>คำถามสำหรับชาร์จ Power ×2 (CHECK เหลือค่าเดียว migration อยู่ใน schema.sql)</td></tr>
+                            <tr><td><code class="c">RunStage.ts</code> (แทน BossStage)</td><td>ฉากวิ่งบนมือถือ Canvas 2D (ตัด three.js / MindAR ออกแล้ว)</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+            </section>
+
+            <!-- Section 3: Workflow -->
+            <section id="section-3" class="mb-14 scroll-mt-20">
+                <h2 class="sec-h"><span class="sec-n">3</span>การทำงานของระบบ (Workflow)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">1. เข้าเกม</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">สแกน QR บนจอทีวี → หน้า <code class="c">/play</code> พิมพ์ชื่อ (ห้ามซ้ำ) → <code class="c">POST /api/auth/join</code> ได้ JWT เข้าหน้ารอ</p></div>
+                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">2. เริ่มรอบ</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Admin กดเริ่ม → สร้างตารางขวดจาก seed เก็บใน Redis ล้าง key รอบเก่า publish <code class="c">race_start</code> มือถือเรียก <code class="c">/session</code> ได้ nonce + <code class="c">serverNow</code> + ขวดช่วงแรก</p></div>
+                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">3. วิ่ง</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">กล้องเป็นฉากหลัง กดวิ่ง/กระโดดรัว แตะขวดน้ำ ตอบควิซแล้วกด Power ×2 มือถือทำนายผลทันทีให้รู้สึกไว</p></div>
+                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">4. ส่งชุดและตัดสิน</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">ทุก 1 วินาทีส่ง <code class="c">{nonce, taps, jumps, events}</code> → ตรวจกันโกง → Lua 1 ครั้ง คิดระยะ + Power + ขวด + เส้นชัย → ตอบ <code class="c">{distance, power, buffUntil, rank, serverNow}</code> มือถือปรับนุ่ม ๆ เข้าหาค่า Server</p></div>
+                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">5. จอทีวี</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Race Status ส่ง snapshot Top 10 + การกระจายผู้เล่นทุก 250ms เมื่อมีการเปลี่ยน และ event <code class="c">finish</code> / <code class="c">power_x2</code></p></div>
+                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">6. จบและสรุปผล</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">ถึงเส้นชัยครบ 10 คนหรือหมดเวลา → <code class="c">race_end</code> จอทีวีแสดง Top 3 Admin ดูอันดับทั้งหมดและรายการต้องสงสัย</p></div>
                 </div>
             </section>
 
-            <!-- Section 3: 8 Core Topics -->
-            <section id="section-3" class="mb-14 scroll-mt-20">
-                <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3 mb-8">
-                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-ubuntu-500 text-white text-sm font-bold">3</span>
-                    สรุปเทคโนโลยีและการออกแบบทั้ง 8 หัวข้อ
-                </h2>
+            <!-- Section 4: Server -->
+            <section id="section-4" class="mb-14 scroll-mt-20">
+                <h2 class="sec-h"><span class="sec-n">4</span>ฝั่ง Server: API, Redis, DB</h2>
 
-                <div class="space-y-8">
-                    <!-- Topic 1 -->
-                    <article id="topic-1" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">1) ภาษาและเทคโนโลยี Full-Stack</h3>
-                        <ul class="space-y-2.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
-                            <li><strong>Frontend:</strong> <strong>React + TypeScript</strong> ร่วมกับ <strong>Three.js / A-Frame + MindAR</strong> สำหรับแสดงโมเดล 3D บอสขนาดใหญ่, เอฟเฟกต์โจมตี/ชาร์จสกิล (WebAR) และหน้าจอทีวีแสดงหลอดเลือดบอสแบบเรียลไทม์</li>
-                            <li><strong>Backend:</strong> <strong>Node.js (JavaScript)</strong> แยกพัฒนาเป็น 5 Services ย่อยตามหน้าที่ เพื่อให้รองรับการโจมตีพร้อมกันสูงและดูแลโค้ดแต่ละส่วนได้ง่าย</li>
-                        </ul>
-                    </article>
+                <h3 class="sub-h">4.1 API หลัก</h3>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>API</th><th>หน้าที่</th></tr></thead>
+                        <tbody>
+                            <tr><td><code class="c">POST /api/auth/join {name, deviceKey}</code></td><td>ผู้เล่นเข้าด้วยชื่อ ได้ JWT (id + ชื่อ) ไม่บันทึกผู้เล่นลง DB</td></tr>
+                            <tr><td><code class="c">POST /api/auth/login</code></td><td>admin เท่านั้น (รหัส + รหัสผ่าน)</td></tr>
+                            <tr><td><code class="c">POST /api/attack/session</code></td><td>เปิด session ได้ nonce แรก, <code class="c">serverNow</code>, สถานะรอบ, ขวดช่วง ~5 วินาทีแรก</td></tr>
+                            <tr><td><code class="c">POST /api/attack/tap {nonce, taps, jumps, events:[{type:'collect', id, t}]}</code></td><td>ชุดข้อมูลทุก 1 วินาที คืนระยะ, power, buffUntil, อันดับ, nonce ถัดไป, ขวดช่วงถัดไป</td></tr>
+                            <tr><td><code class="c">POST /api/attack/skill {nonce, skill:'power'}</code></td><td>ใช้ Power ×2 (ต้องมี charge)</td></tr>
+                            <tr><td><code class="c">GET /api/boss/quiz?skill=power</code> · <code class="c">POST /api/boss/quiz/answer</code></td><td>ขอคำถาม (ไม่ซ้ำในรอบ) / ส่งคำตอบ ถูก = +1 charge</td></tr>
+                            <tr><td><code class="c">WS /api/raid-status</code></td><td>snapshot + event ไปจอทีวีและมือถือ</td></tr>
+                            <tr><td><code class="c">POST /api/admin/raid/start | pause | resume | stop</code></td><td>ควบคุมรอบ (ดู 5.3)</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
 
-                    <!-- Topic 2 -->
-                    <article id="topic-2" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">2) Database และ Cache</h3>
-                        <ul class="space-y-2.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
-                            <li><strong>PostgreSQL (ฐานข้อมูลหลัก):</strong> เก็บข้อมูลพนักงาน, ข้อมูลบอส, คลังคำถามควิซชาร์จสกิล, <strong>Damage Logs</strong> และประวัติการปราบบอสในแต่ละรอบ</li>
-                            <li><strong>Redis (แนะนำมากสำหรับเกมตีบอส):</strong> ใช้ทำ <strong>Atomic HP Reduction</strong> ด้วยคำสั่ง <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">DECRBY</code> เพื่อหักเลือดบอสอย่างแม่นยำไม่เกิด Race Condition และจัดอันดับ <strong>Top Damage Dealer</strong> ด้วยโครงสร้าง <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">Sorted Set (ZSET)</code> แบบ Real-time โดยไม่ทำให้ PostgreSQL ล่มตอนคนทั้งออฟฟิศรุมแตะพร้อมกัน</li>
-                        </ul>
-                    </article>
+                <h3 class="sub-h">4.2 การประมวลผลชุดข้อมูล (/tap)</h3>
+                <ul class="ul">
+                    <li><strong>รวมทุกอย่างไปกับชุดเดียว</strong> ไม่เพิ่มจำนวน request: <code class="c">t</code> ของ event คือเวลาวัดจากเริ่มรอบ Client ซิงก์นาฬิกาจาก <code class="c">serverNow</code> Server <strong>บีบค่า t ให้อยู่ในช่วงที่เป็นไปได้</strong> ไม่เชื่อตรง ๆ</li>
+                    <li><strong>แบ่งเป็นช่วง (slice):</strong> เรียง events ตามเวลา แบ่งการกดของชุดตามช่วงที่ Power Level / Power ×2 มีผล แล้วรวมเป็นระยะ</li>
+                    <li><strong>Lua script เดียวต่อ 1 request</strong> Redis รันทีละคำสั่ง จึงไม่ race ระหว่าง Run Service 2 instance และไม่มี state ใดอยู่ในหน่วยความจำของ process</li>
+                    <li><strong>เส้นชัย:</strong> ถ้าระยะข้ามความยาวสนามในชุดนี้ interpolate เวลาที่ข้าม แล้ว <code class="c">ZADD NX finish</code> ถ้าครบ <code class="c">FINISHERS_TO_END</code> publish <code class="c">race_end</code></li>
+                    <li>หยุดชั่วคราวอยู่ หรือรอบจบแล้ว → ตอบ 409 <code class="c">raid_not_active</code></li>
+                </ul>
+                <div class="code-wrap"><pre><code>Lua (ต่อ 1 request):
+  1. ตรวจ/หมุน nonce, คิดเพดาน taps+jumps และ jumps ตามเวลาจริงตั้งแต่ชุดก่อน
+  2. อ่าน power, buff TTL, ระยะปัจจุบัน
+  3. วน event collect ตามเวลา: SADD got → ใหม่? อ่านประเภทจาก bottles → ปรับ power (clamp 0..5)
+  4. แบ่งการกดตามช่วง → ZINCRBY dist
+  5. ข้ามเส้นชัย? → ZADD NX finish (เวลา interpolate)
+  6. คืน {distance, power, buffUntil, rank, finished}</code></pre></div>
 
-                    <!-- Topic 3 -->
-                    <article id="topic-3" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">3) การออกแบบ API แบบแยก Module</h3>
-                        <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">แยกเป็น 5 Node.js Services อิสระ (รันภายใต้ PM2) โดยมี <strong>Nginx</strong> เป็น API Gateway กระจายคำขอ:</p>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
-                                <div class="font-mono font-semibold text-ubuntu-600 dark:text-orange-400 text-xs">/api/auth (Port 3001)</div>
-                                <div class="text-slate-700 dark:text-slate-300 mt-1 text-xs">จัดการ Login (SSO/รหัสพนักงาน), ออก JWT Token และตรวจสอบสิทธิ์</div>
-                            </div>
-                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
-                                <div class="font-mono font-semibold text-ubuntu-600 dark:text-orange-400 text-xs">/api/boss (Port 3002)</div>
-                                <div class="text-slate-700 dark:text-slate-300 mt-1 text-xs">ส่งข้อมูลบอส, HP ปัจจุบัน, คำถามควิซชาร์จสกิล และไฟล์ Target <code class="font-mono">.mind</code></div>
-                            </div>
-                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
-                                <div class="font-mono font-semibold text-ubuntu-600 dark:text-orange-400 text-xs">/api/attack (Port 3003)</div>
-                                <div class="text-slate-700 dark:text-slate-300 mt-1 text-xs">รับดาเมจแตะรัว/สกิล, ตรวจ Rate Limit/Cooldown/Anti-Cheat และหัก HP บอส</div>
-                            </div>
-                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
-                                <div class="font-mono font-semibold text-ubuntu-600 dark:text-orange-400 text-xs">/api/raid-status (Port 3004)</div>
-                                <div class="text-slate-700 dark:text-slate-300 mt-1 text-xs">WebSocket/SSE ส่ง HP บอส, เอฟเฟกต์โจมตี, ตัวนับเวลา และ Top Damage ขึ้นจอทีวี</div>
-                            </div>
-                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 sm:col-span-2">
-                                <div class="font-mono font-semibold text-ubuntu-600 dark:text-orange-400 text-xs">/api/admin (Port 3005)</div>
-                                <div class="text-slate-700 dark:text-slate-300 mt-1 text-xs">ระบบหลังบ้านสำหรับ HR/Admin ตั้งค่าบอส, เพิ่มคำถามควิซ, สั่งเริ่ม/หยุดชั่วคราว/ดำเนินการต่อ/สิ้นสุด Raid และสรุปผลแจกรางวัล</div>
-                            </div>
-                        </div>
-                    </article>
+                <h3 class="sub-h">4.3 Redis keys (ทั้งหมดอยู่ใต้ prefix <code class="c">run:</code>)</h3>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>Key</th><th>ชนิด</th><th>เก็บอะไร</th></tr></thead>
+                        <tbody>
+                            <tr><td><code class="c">raid:current</code></td><td>STRING (JSON)</td><td>รอบปัจจุบัน, สถานะ running/paused, endsAt, remainingMs (คงเป็น JSON ตามโค้ดเดิม อ่านครั้งเดียวได้ทั้งก้อน)</td></tr>
+                            <tr><td><code class="c">raid:{id}:bottles</code></td><td>ZSET</td><td>ตารางขวด member <code class="c">id:type</code> คะแนน = tHit (ลบของเดิมแล้วเขียนใหม่ตอนเริ่มรอบ จากนั้นอ่านอย่างเดียว)</td></tr>
+                            <tr><td><code class="c">raid:{id}:dist</code></td><td>ZSET</td><td>ระยะ (ซม.) ของทุกคน = อันดับระหว่างแข่ง</td></tr>
+                            <tr><td><code class="c">raid:{id}:finish</code></td><td>ZSET</td><td>เวลาถึงเส้นชัย (ms)</td></tr>
+                            <tr><td><code class="c">raid:{id}:p:{playerId}</code></td><td>HASH</td><td>power, last (เวลาชุดล่าสุด − เศษเวลาที่ยกไป), lastT, capRun, wStreak, wReact</td></tr>
+                            <tr><td><code class="c">raid:{id}:got:{playerId}</code></td><td>SET</td><td>ขวดที่แตะแล้ว</td></tr>
+                            <tr><td><code class="c">raid:{id}:buff:{playerId}</code></td><td>STRING + TTL</td><td>Power ×2 (หมดอายุเอง)</td></tr>
+                            <tr><td><code class="c">raid:{id}:charge:{playerId}</code>, <code class="c">raid:{id}:quizseen:{playerId}</code></td><td>STRING / SET</td><td>charge จากควิซ / ข้อที่เจอแล้ว</td></tr>
+                            <tr><td><code class="c">player:name:{ชื่อ}</code>, <code class="c">player:seq</code></td><td>STRING</td><td>จองชื่อ (SET NX, TTL 24 ชม.) / ลำดับ id ผู้เล่น</td></tr>
+                            <tr><td>channel <code class="c">raid:events</code></td><td>Pub/Sub</td><td>race_start, finish, power_x2, raid_pause, raid_resume, race_end</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
 
-                    <!-- Topic 4 -->
-                    <article id="topic-4" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">4) ข้อดี – ข้อจำกัดของระบบ</h3>
-                        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                            <table class="w-full text-sm text-left">
-                                <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold">
-                                    <tr>
-                                        <th class="px-4 py-3 border-b border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 w-1/2">ข้อดี</th>
-                                        <th class="px-4 py-3 border-b border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-400 w-1/2">ข้อจำกัด / ข้อควรระวัง</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-200 dark:divide-slate-700 text-slate-600 dark:text-slate-300">
-                                    <tr>
-                                        <td class="px-4 py-3">สร้างความสามัคคีและเสียงเชียร์ทั้งบริษัทพร้อมกันที่โถงกลาง</td>
-                                        <td class="px-4 py-3">บังคับใช้ <strong>HTTPS เท่านั้น</strong> ไม่งั้นกล้องบนมือถือจะไม่ทำงาน</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="px-4 py-3">ประมวลผลโมเดล 3D บอสและ AR บนมือถือผู้ใช้ ลดภาระฝั่ง Server</td>
-                                        <td class="px-4 py-3">พื้นที่โถงกลางอาจแออัดหรือสัญญาณ Wi-Fi หนาแน่นตอนรุมตีบอสพร้อมกัน</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="px-4 py-3">ไม่ต้องโหลดแอปจาก App Store / Play Store สแกนแล้วลุยได้ทันที</td>
-                                        <td class="px-4 py-3">ต้องมีระบบป้องกัน Auto-Clicker / Bot ยิง API แทนการแตะจอจริง</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="px-4 py-3">ใช้ Redis <code class="font-mono text-xs">DECRBY</code> รองรับคนรุมตีบอสพร้อมกันได้แบบไม่กระตุก</td>
-                                        <td class="px-4 py-3">มือถือรุ่นเก่าอาจเครื่องร้อนหรือแบตลดเร็วเมื่อเปิดกล้องและ 3D ต่อเนื่อง</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </article>
+                <h3 class="sub-h">4.4 PostgreSQL (ar_run)</h3>
+                <ul class="ul">
+                    <li>เก็บ: admin (<code class="c">employees</code> เหลือเฉพาะ admin), สนาม (<code class="c">bosses</code>), รอบ (<code class="c">raids</code>), ควิซ, และ log (<code class="c">damage_logs</code>, <code class="c">quiz_attempts</code>, <code class="c">cheat_flags</code> มีคอลัมน์ <code class="c">player_name</code>)</li>
+                    <li>log เขียนแบบ batch ไม่อยู่ในเส้นทางที่ผู้เล่นรอ ระหว่างแข่ง Redis เป็นแหล่งความจริง ตอนจบรอบสรุปอันดับลงตาราง</li>
+                    <li><code class="c">damage_logs.kind</code> รับ <code class="c">run</code>, <code class="c">jump</code> (damage = ซม. ส่วนกระโดด = gained − ส่วนวิ่งที่ปัดแล้ว ผลรวมเท่ากับระยะใน Redis พอดี), <code class="c">water</code>, <code class="c">empty</code>, <code class="c">beer</code>, <code class="c">power</code>, <code class="c">finish</code> (damage = เวลาแข่ง ms) <code class="c">quizzes.skill</code> รับ <code class="c">power</code> อย่างเดียว (migration ใน schema.sql รันซ้ำได้)</li>
+                    <li><code class="c">bosses.bottle_gap_ms</code> (NULL ได้) ความถี่ขวดต่อสนาม | <code class="c">db:reset-game</code> ไม่ reset เลขรอบ เพื่อไม่ให้ชนกับ key ของรอบเก่าที่ยังค้างใน Redis</li>
+                    <li>Seed: สนามตั้งต้น 200 ม. / 120 วินาที, ควิซกลุ่ม Power ×2 30 ข้อ (ย้ายจากควิซ 4 สกิลเดิม ต้องแก้เป็นเรื่องของบริษัทจริง)</li>
+                </ul>
+            </section>
 
-                    <!-- Topic 5 -->
-                    <article id="topic-5" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">5) แนวทางป้องกันเว็บไซต์และความปลอดภัย (Security &amp; Anti-Cheat)</h3>
-                        <ul class="space-y-3 text-sm text-slate-600 dark:text-slate-300">
-                            <li class="flex gap-3">
-                                <span class="shrink-0 w-2 h-2 mt-2 rounded-full bg-ubuntu-500"></span>
-                                <div><strong>ป้องกันการดักฟัง (MITM):</strong> บังคับใช้ <strong>HTTPS / TLS 1.3</strong> ผ่าน Cloudflare พร้อม HSTS Header และ Redirect พอร์ต 80 มา 443 ทั้งหมด</div>
-                            </li>
-                            <li class="flex gap-3">
-                                <span class="shrink-0 w-2 h-2 mt-2 rounded-full bg-ubuntu-500"></span>
-                                <div><strong>ป้องกันข้อมูลรั่วไหล:</strong> เก็บรหัสผ่าน DB / JWT Secret ในไฟล์ <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">.env</code> และจำกัดสิทธิ์ด้วย <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">chmod 600 .env</code>, ใช้ Parameterized Queries ป้องกัน SQL Injection และจำกัด <strong>CORS</strong> เฉพาะโดเมนบริษัท</div>
-                            </li>
-                            <li class="flex gap-3">
-                                <span class="shrink-0 w-2 h-2 mt-2 rounded-full bg-ubuntu-500"></span>
-                                <div><strong>ป้องกันการโจมตี Server (UFW &amp; Nginx Rate Limit):</strong> เปิด WAF + DDoS Protection บน Cloudflare, ตั้ง <strong>Nginx Rate Limiting</strong> (<code class="font-mono text-xs">limit_req_zone</code> สำหรับ <code class="font-mono text-xs">/api/attack</code> จำกัด <strong>10 req/s burst=15</strong> เพื่อรองรับการแตะรัวแบบคนจริงแต่กัน Bot) และตั้ง <strong>UFW</strong> ปิดพอร์ต <code class="font-mono text-xs">5432</code>, <code class="font-mono text-xs">6379</code> และ <code class="font-mono text-xs">3001–3005</code> จากภายนอก โดยอนุญาตเฉพาะ <strong>SSH (22) ผ่าน VPN</strong></div>
-                            </li>
-                            <li class="flex gap-3">
-                                <span class="shrink-0 w-2 h-2 mt-2 rounded-full bg-ubuntu-500"></span>
-                                <div><strong>Anti-Cheat เฉพาะเกมตีบอส:</strong> ใช้ <strong>Server-side Damage Cap</strong> (คำนวณดาเมจจริงที่ Server เท่านั้น ไม่เชื่อตัวเลขจาก Client), <strong>Quiz Answer Verification ฝั่ง Server</strong> (ตรวจคำตอบก่อนปลดล็อกสกิล Critical/Ultimate) และผูก <strong>Dynamic Token / Nonce</strong> ในทุกการโจมตีเพื่อกันคนก๊อปปี้ Endpoint ไปยิงสคริปต์</div>
-                            </li>
-                        </ul>
-                    </article>
+            <!-- Section 5: Screens -->
+            <section id="section-5" class="mb-14 scroll-mt-20">
+                <h2 class="sec-h"><span class="sec-n">5</span>หน้าจอ เสียง และการควบคุมรอบ</h2>
+                <h3 class="sub-h">5.1 หน้าจอ</h3>
+                <ul class="ul">
+                    <li><strong>มือถือ <code class="c">/play</code>:</strong> โหมดกล้องหลังเป็นฉากหลังเป็นค่าเริ่มต้น (มีปุ่ม "เล่นแบบไม่ใช้กล้อง") <code class="c">RunStage.ts</code> วาดนักวิ่งซ้ายจอ ฉากหลังเลื่อน ขวดลอยมาจากขวาเร็วกว่าฉาก 2 เท่า ปุ่ม<strong>วิ่งล่างขวา</strong>และ<strong>กระโดดล่างซ้าย</strong>ขนาดใหญ่เท่ากันสำหรับสองนิ้วโป้ง ปุ่ม <strong>Power ×2 กลางล่าง</strong> (เปิดเมื่อมี charge) แถบ Power Level 5 ช่อง มินิแมพระยะ/อันดับ วางปุ่มไว้มุมล่างให้นิ้วไม่บังขวดกลางจอ วาดแบบเบา (2D เป็นหลัก) ให้มือถือรุ่นเก่าไม่หนืด</li>
+                    <li><strong>จอทีวี <code class="c">/tv</code>:</strong> ลู่วิ่งแนวนอน Top 10 (ชื่อ, ตำแหน่ง, ไอคอน Power), แถบจุดเล็กแทนผู้เล่นที่เหลือ (<code class="c">ZCOUNT</code> ต่อช่วงระยะ ไม่ส่งทั้ง 300 คน), เวลาที่เหลือ, แถบผู้ชนะเมื่อมีคนถึงเส้นชัย, QR ไป <code class="c">/play</code> (สร้างจาก <code class="c">location.origin</code> ด้วย <code class="c">qrcode-generator</code>) ตัวใหญ่ตอนรอ มุมขวาล่างระหว่างแข่ง</li>
+                    <li><strong>Admin <code class="c">/admin</code>:</strong> ฟอร์มสนาม (ชื่อ, ความยาว, เวลา, ความถี่ขวด), ปุ่มเริ่ม/หยุดชั่วคราว/ต่อ/จบ, จัดการควิซ, สรุปผล: อันดับทั้งหมด, เวลาถึงเส้นชัย, ขวดน้ำที่เก็บ, จำนวนครั้งที่แตะขวดเปล่า/เบียร์, รายการต้องสงสัย</li>
+                </ul>
 
-                    <!-- Topic 6 -->
-                    <article id="topic-6" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">6) การอัปขึ้นเว็บจริง (Production Deployment: Cloudflare Tunnel + Nginx)</h3>
-                        <ol class="space-y-3 text-sm text-slate-600 dark:text-slate-300 list-decimal list-inside mb-4">
-                            <li>ชี้ DNS ของโดเมน/Subdomain บริษัท (เช่น <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">raid.yourcompany.com</code>) ไปที่ <strong>Cloudflare</strong> และเปิด <strong>Proxy Mode (เมฆสีส้ม)</strong> เพื่อซ่อน IP จริงและช่วย Cache ไฟล์ 3D (<code class="font-mono text-xs">.glb</code>) / <code class="font-mono text-xs">.mind</code></li>
-                            <li>
-                                ติดตั้ง <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">cloudflared</code> บน Ubuntu VM เชื่อมต่อไปยัง Nginx (<code class="font-mono text-xs">http://127.0.0.1:8080</code>) ทำให้ไม่ต้องเปิด Inbound Port 80/443 และได้ HTTPS/SSL อัตโนมัติสำหรับกล้องมือถือ
-                            </li>
-                        </ol>
+                <h3 class="sub-h">5.2 เสียง</h3>
+                <ul class="ul">
+                    <li>ใช้ <code class="c">web/src/audio.ts</code> (Web Audio API ไม่ใช้ library) ไฟล์ mp3 CC0 ที่ <code class="c">web/public/assets/audio/</code> จดแหล่งที่มาใน <code class="c">LICENSE.md</code> รวมไม่เกิน ~3 MB โหลดล่วงหน้าที่หน้ารอ</li>
+                    <li><strong>จอทีวี:</strong> เพลงหลักวนซ้ำ เปลี่ยนเป็นเพลงช่วงท้ายเมื่อผู้นำเหลือ ≤ 20% ของสนาม หรือเวลา ≤ 30 วินาที, เสียงถึงเส้นชัย, Power ×2, จบรอบ</li>
+                    <li><strong>มือถือ:</strong> เอฟเฟกต์สั้น ๆ เท่านั้น (ก้าว, กระโดด, เก็บน้ำ, แตะขวดร้าย, Power ×2, ถึงเส้นชัย) <strong>เพลงพื้นหลังปิดเป็นค่าเริ่มต้น</strong> กันเสียงรบกวนในโถง เริ่มเสียงตอนผู้ใช้กดปุ่มครั้งแรก (Autoplay policy) แจ้งในหน้ารอว่า iOS ต้องไม่อยู่โหมดเงียบ</li>
+                </ul>
 
-                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mb-2">ตัวอย่างไฟล์ตั้งค่า Nginx Reverse Proxy / API Gateway:</p>
-                        <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 mb-4">
-                            <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                                <span class="text-xs font-mono text-slate-300">/etc/nginx/sites-available/ar-raid</span>
-                                <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                    <span>คัดลอก</span>
-                                </button>
-                            </div>
-                            <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code># Rate limit zone (จำกัด /api/attack ไม่เกิน 10 req/s ต่อ IP รองรับแตะรัวแต่กัน Bot)
-limit_req_zone $binary_remote_addr zone=attack_limit:10m rate=10r/s;
+                <h3 class="sub-h">5.3 ควบคุมรอบ และการเข้าเล่นด้วยชื่อ</h3>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>ปุ่ม / API</th><th>ผล</th></tr></thead>
+                        <tbody>
+                            <tr><td class="k">▶ เริ่ม <code class="c">/raid/start</code></td><td>สร้างรอบใหม่ + ตารางขวด ล้าง key รอบเก่า เริ่มไม่ได้ถ้ามีรอบค้าง (409 <code class="c">raid_running</code> / <code class="c">raid_paused</code>)</td></tr>
+                            <tr><td class="k">⏸ หยุดชั่วคราว <code class="c">/raid/pause</code></td><td>สถานะ paused เก็บ <code class="c">remainingMs</code> ระยะ/Power/charge ยังอยู่ ชุดกดถูกปฏิเสธ 409 <code class="c">tHit</code> ของขวดต้องนับเฉพาะเวลาแข่ง (ไม่นับช่วงหยุด) ขวดจึงต่อจากจุดเดิม (ตรวจใน R2)</td></tr>
+                            <tr><td class="k">⏵ ต่อ <code class="c">/raid/resume</code></td><td><code class="c">endsAt = ตอนนี้ + remainingMs</code> มือถือเปิด session ใหม่เอง ไม่ต้องเข้าใหม่</td></tr>
+                            <tr><td class="k">⏹ จบ <code class="c">/raid/stop</code></td><td>ปิดรอบ สรุปอันดับตามที่มีอยู่</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+                <ul class="ul">
+                    <li>บัฟ Power ×2 เป็น TTL ใน Redis จึงนับเวลาต่อระหว่างหยุด (บัฟที่เหลือไม่กี่วินาทีอาจหมดระหว่างพัก)</li>
+                    <li><strong>เข้าเล่นด้วยชื่อ:</strong> 2–30 ตัว เฉพาะไทย/อังกฤษ ตัวเลข ช่องว่าง <code class="c">. _ -</code> ชื่อห้ามซ้ำ (ไม่สนตัวพิมพ์) จองด้วย <code class="c">SET NX</code> นาน <code class="c">PLAYER_NAME_TTL_HOURS=24</code> <code class="c">deviceKey</code> ใน localStorage ทำให้เครื่องเดิมกลับมาใช้ชื่อเดิมได้ token อยู่ใน sessionStorage (รีเฟรชกลางเกมเล่นต่อได้) id ผู้เล่น = 1,000,000 + <code class="c">INCR player:seq</code></li>
+                </ul>
+            </section>
+
+            <!-- Section 6: Security -->
+            <section id="section-6" class="mb-14 scroll-mt-20">
+                <h2 class="sec-h"><span class="sec-n">6</span>ความปลอดภัยและกันโกง</h2>
+                <ul class="ul">
+                    <li><strong>HTTPS เท่านั้น</strong> (กล้องมือถือต้องใช้ HTTPS) ผ่าน Cloudflare + HSTS, CSP <code class="c">self</code>, Permissions-Policy กล้องเฉพาะ self</li>
+                    <li><strong>ความลับ:</strong> รหัส DB / JWT Secret อยู่ใน <code class="c">.env</code> <code class="c">chmod 600</code> เจ้าของ <code class="c">arrun</code>, Parameterized Queries, CORS เฉพาะ <code class="c">ar-run.ictsmart.co.th</code></li>
+                    <li><strong>เครือข่าย:</strong> UFW ปิด 3021–3025, 5432/5433, 6379 จากภายนอก เปิด 8082 เฉพาะจาก 192.168.100.100 และ SSH ผ่าน VPN</li>
+                    <li><strong>Rate limit ที่ Nginx:</strong> ทั้งออฟฟิศออกเน็ตด้วย IP สาธารณะเดียวกันและผ่าน tunnel ตัวเดียว จำกัดต่อ IP ไม่ได้ ให้จำกัดต่อผู้เล่นด้วย header <code class="c">Authorization</code> (ดู 7.1) ส่วนเพดานจริงอยู่ที่ Lua ฝั่ง Server</li>
+                    <li><strong>Server ตัดสินทุกอย่าง:</strong> ระยะ, ผลขวด, เวลาถึงเส้นชัย, ตัวคูณ ไม่รับตัวเลขเหล่านี้จาก Client เลย</li>
+                    <li><strong>Nonce chain</strong> ทุกชุดกด กันการก๊อปปี้ endpoint ไปยิงซ้ำ</li>
+                    <li><strong>เพดาน:</strong> taps+jumps ≤ 10/วินาที, jumps ≤ 3/วินาที (ข้อเสนอ) ตามเวลาจริง ไม่ใช่ตามที่ Client อ้าง</li>
+                    <li><strong>ส่งตารางขวดทีละช่วง ~5 วินาที</strong> บอทอ่านล่วงหน้าทั้งรอบไม่ได้</li>
+                    <li><strong>บันทึก <code class="c">cheat_flags</code>:</strong> แตะขวดก่อนขวดเข้าจอ, แตะเฉพาะขวดน้ำถูก 100% ติดต่อกัน ≥ 25 ขวดด้วยเวลาตอบสนองเฉลี่ย &lt; 150ms, <code class="c">t</code> ไม่เรียง/ย้อนเวลา, ชนเพดานกดต่อเนื่องนาน, nonce ผิด</li>
+                    <li>ควิซตรวจคำตอบที่ Server เท่านั้น cooldown 15 วินาทีต่อคน</li>
+                </ul>
+            </section>
+
+            <!-- Section 7: Deploy -->
+            <section id="section-7" class="mb-14 scroll-mt-20">
+                <h2 class="sec-h"><span class="sec-n">7</span>Deploy: Nginx, Tunnel, PM2, Backup</h2>
+                <div class="note-sky">VM มี Ubuntu 24.04, Node 22, Nginx, Redis, PM2 ติดตั้งอยู่แล้วจากระบบเดิม งานฝั่ง VM ของเกมนี้จึงเป็นการ<strong>เพิ่มของแยก</strong>ไม่ใช่ติดตั้งเครื่องใหม่ ตัวอย่างด้านล่างเป็นแม่แบบ ให้ตรวจกับไฟล์จริงใน <code class="c">infra/</code> ก่อนใช้</div>
+
+                <h3 class="sub-h">7.1 Nginx :8082</h3>
+                <div class="code-wrap">
+                    <div class="code-bar"><span class="text-xs font-mono text-slate-300">/etc/nginx/sites-available/ar-run</span><button onclick="copyCode(this)" class="copy-btn"><span>คัดลอก</span></button></div>
+                    <pre><code># จำกัดต่อผู้เล่น (ทั้งออฟฟิศใช้ IP เดียวกัน) ส่งทุก 1 วินาที เผื่อ burst ตอน reconnect
+limit_req_zone $http_authorization zone=run_tap:10m rate=3r/s;
+
+upstream run_auth   { server 127.0.0.1:3021; }
+upstream run_course { server 127.0.0.1:3022; }
+upstream run_run    { server 127.0.0.1:3023; }
+upstream run_status { server 127.0.0.1:3024; }
+upstream run_admin  { server 127.0.0.1:3025; }
 
 server {
-    listen 127.0.0.1:8080;
-    server_name raid.yourcompany.com;
+    listen 8082;                          # UFW อนุญาตเฉพาะจาก 192.168.100.100 (tunnel)
+    server_name ar-run.ictsmart.co.th;
+    access_log /var/log/nginx/run_access.log;
+    error_log  /var/log/nginx/run_error.log;
 
-    # Security Headers
+    set_real_ip_from 192.168.100.100;
+    real_ip_header CF-Connecting-IP;
+
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Permissions-Policy "camera=(self)" always;
 
-    # Frontend: React + TypeScript Static Build (SPA)
-    root /var/www/ar-raid/dist;
+    root /var/www/ar-run/dist;
     index index.html;
+    location / { try_files $uri $uri/ /index.html; }
 
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
+    location /assets/ { expires 7d; add_header Cache-Control "public, immutable"; }   # ไฟล์มี hash
+    location ~* \.(mp3|glb|gltf|png|svg)$ { expires 1h; }                             # ไม่มี hash
 
-    # Cache Static Assets & WebAR Target (.mind / 3D Boss .glb/.gltf)
-    location ~* \.(js|css|png|jpg|jpeg|svg|ico|woff2|mind|glb|gltf)$ {
-        expires 7d;
-        add_header Cache-Control "public, immutable";
-    }
-
-    # Backend Microservices (Managed by PM2)
-    location /api/auth/ {
-        proxy_pass http://127.0.0.1:3001;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-
-    location /api/boss/ {
-        proxy_pass http://127.0.0.1:3002;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
+    location /api/auth/   { proxy_pass http://run_auth;   proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; }
+    location /api/boss/   { proxy_pass http://run_course; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; }
     location /api/attack/ {
-        limit_req zone=attack_limit burst=15 nodelay;
-        proxy_pass http://127.0.0.1:3003;
+        limit_req zone=run_tap burst=5 nodelay;
+        proxy_pass http://run_run;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
-
-    # Realtime Boss Broadcast (WebSocket / SSE Support)
     location /api/raid-status {
-        proxy_pass http://127.0.0.1:3004;
+        proxy_pass http://run_status;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -613,610 +527,206 @@ server {
         proxy_buffering off;
         proxy_read_timeout 86400s;
     }
-
-    location /api/admin/ {
-        proxy_pass http://127.0.0.1:3005;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
+    location /api/admin/  { proxy_pass http://run_admin;  proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; }
 }</code></pre>
-                        </div>
+                </div>
+                <div class="code-wrap">
+                    <div class="code-bar"><span class="text-xs font-mono text-slate-300">เปิดใช้งาน Nginx และ UFW</span><button onclick="copyCode(this)" class="copy-btn"><span>คัดลอก</span></button></div>
+                    <pre><code>sudo ln -s /etc/nginx/sites-available/ar-run /etc/nginx/sites-enabled/
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+sudo ufw allow from 192.168.100.100 to any port 8082 proto tcp</code></pre>
+                </div>
 
-                        <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100">
-                            <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                                <span class="text-xs font-mono text-slate-300">เปิดใช้งานและทดสอบ Nginx Config</span>
-                                <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                    <span>คัดลอก</span>
-                                </button>
-                            </div>
-                            <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code>sudo ln -s /etc/nginx/sites-available/ar-raid /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl reload nginx</code></pre>
-                        </div>
-                    </article>
+                <h3 class="sub-h">7.2 Cloudflare Tunnel (ที่เครื่อง 192.168.100.100)</h3>
+                <ol class="ol">
+                    <li>ใน Cloudflare Zero Trust → tunnel <code class="c">ubuntu-server</code> → เพิ่ม Public Hostname <code class="c">ar-run.ictsmart.co.th</code> → Service <code class="c">http://192.168.100.88:8082</code></li>
+                    <li>ไม่ติดตั้ง cloudflared บน .88 ไม่ต้องเปิด Inbound 80/443</li>
+                    <li>ทดสอบจากมือถือภายนอก: เปิดหน้า <code class="c">/play</code> ต้องขออนุญาตกล้องได้ (ยืนยันว่าเป็น HTTPS)</li>
+                </ol>
 
-                    <!-- Topic 7 -->
-                    <article id="topic-7" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">7) การจัดการ Node.js Services ด้วย PM2 (Process Manager)</h3>
-                        <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">
-                            ใช้ <strong>PM2</strong> รันและดูแล Node.js Microservices ทั้ง 5 ตัวผ่านไฟล์ <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">ecosystem.config.cjs</code> เพียงไฟล์เดียว โดยตั้งค่า <code class="font-mono text-xs">raid-attack-service</code> เป็น <strong>cluster mode (instances: 2)</strong> เพื่อรับโหลดตอนคนทั้งออฟฟิศรุมตีบอสพร้อมกัน:
-                        </p>
+                <h3 class="sub-h">7.3 PM2 (user arrun)</h3>
+                <div class="code-wrap">
+                    <div class="code-bar"><span class="text-xs font-mono text-slate-300">/opt/ar-run/ecosystem.config.cjs</span><button onclick="copyCode(this)" class="copy-btn"><span>คัดลอก</span></button></div>
+                    <pre><code>const base = '/opt/ar-run/services';
+const app = (name, dir, port, extra = {}) =&gt; ({
+  name, cwd: `${base}/${dir}`, script: 'src/server.js',
+  instances: 1, exec_mode: 'fork', max_memory_restart: '250M',
+  env: { NODE_ENV: 'production', PORT: port }, ...extra,
+});
 
-                        <!-- PM2 Ecosystem File -->
-                        <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 mb-4">
-                            <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                                <span class="text-xs font-mono text-slate-300">/opt/ar-raid/ecosystem.config.cjs</span>
-                                <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                    <span>คัดลอก</span>
-                                </button>
-                            </div>
-                            <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code>module.exports = {
+module.exports = {
   apps: [
-    {
-      name: 'raid-auth-service',
-      cwd: '/opt/ar-raid/services/auth-service',
-      script: 'src/server.js',
-      instances: 1,
-      exec_mode: 'fork',
-      max_memory_restart: '300M',
-      env: { NODE_ENV: 'production', PORT: 3001 }
-    },
-    {
-      name: 'raid-boss-service',
-      cwd: '/opt/ar-raid/services/boss-service',
-      script: 'src/server.js',
-      instances: 1,
-      exec_mode: 'fork',
-      max_memory_restart: '300M',
-      env: { NODE_ENV: 'production', PORT: 3002 }
-    },
-    {
-      name: 'raid-attack-service',
-      cwd: '/opt/ar-raid/services/attack-service',
-      script: 'src/server.js',
-      instances: 2, // Cluster mode รับโหลดตอนรุมตีบอสพร้อมกัน
-      exec_mode: 'cluster',
-      max_memory_restart: '400M',
-      env: { NODE_ENV: 'production', PORT: 3003 }
-    },
-    {
-      name: 'raid-status-service',
-      cwd: '/opt/ar-raid/services/raid-status-service',
-      script: 'src/server.js',
-      instances: 1,
-      exec_mode: 'fork',
-      max_memory_restart: '300M',
-      env: { NODE_ENV: 'production', PORT: 3004 }
-    },
-    {
-      name: 'raid-admin-service',
-      cwd: '/opt/ar-raid/services/admin-service',
-      script: 'src/server.js',
-      instances: 1,
-      exec_mode: 'fork',
-      max_memory_restart: '300M',
-      env: { NODE_ENV: 'production', PORT: 3005 }
-    }
-  ]
+    app('run-auth',   'auth-service',        3021),
+    app('run-course', 'boss-service',        3022),
+    app('run-run',    'attack-service',      3023, { instances: 2, exec_mode: 'cluster', max_memory_restart: '350M' }),
+    app('run-status', 'raid-status-service', 3024),
+    app('run-admin',  'admin-service',       3025),
+  ],
 };</code></pre>
-                        </div>
+                </div>
+                <div class="code-wrap">
+                    <div class="code-bar"><span class="text-xs font-mono text-slate-300">คำสั่ง (รันในชื่อ arrun)</span><button onclick="copyCode(this)" class="copy-btn"><span>คัดลอก</span></button></div>
+                    <pre><code>sudo -iu arrun pm2 start /opt/ar-run/ecosystem.config.cjs
+sudo -iu arrun pm2 save
+sudo env PATH=$PATH pm2 startup systemd -u arrun --hp /home/arrun
+sudo -iu arrun pm2 install pm2-logrotate
+sudo -iu arrun pm2 status
+sudo -iu arrun pm2 reload /opt/ar-run/ecosystem.config.cjs   # หลังอัปเดตโค้ด</code></pre>
+                </div>
 
-                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mb-2">คำสั่งจัดการ PM2 และตั้งค่าเปิดอัตโนมัติตอนบูตเครื่อง:</p>
-                        <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100">
-                            <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                                <span class="text-xs font-mono text-slate-300">Ubuntu Terminal (PM2 Commands)</span>
-                                <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                    <span>คัดลอก</span>
-                                </button>
-                            </div>
-                            <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code># 1. สตาร์ททั้ง 5 services
-pm2 start /opt/ar-raid/ecosystem.config.cjs
-
-# 2. บันทึกรายการและตั้งให้ PM2 เปิดเองอัตโนมัติเมื่อ VM รีบูต
-pm2 save
-pm2 startup
-
-# 3. ติดตั้งปลั๊กอินหมุนเวียน Log ป้องกัน Disk เต็ม
-pm2 install pm2-logrotate
-
-# 4. คำสั่งดูสถานะ, Log และรีโหลดเมื่ออัปเดตโค้ด
-pm2 status
-pm2 logs raid-attack-service
-pm2 reload /opt/ar-raid/ecosystem.config.cjs</code></pre>
-                        </div>
-                    </article>
-
-                    <!-- Topic 8 -->
-                    <article id="topic-8" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm page-break-inside-avoid">
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">8) การตั้งเวลา Backup ด้วย Bash Script + Cron Job</h3>
-                        <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">
-                            สร้างสคริปต์ Bash เพื่อรัน <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">pg_dump</code> สำรองฐานข้อมูล PostgreSQL (<code class="font-mono text-xs">raid_db</code>) ไปเก็บที่ <code class="font-mono text-xs">/var/backups/ar-raid</code> และลบไฟล์ที่เก่าเกิน 14 วันอัตโนมัติ (อย่าลืมให้สิทธิ์รันด้วย <code class="font-mono text-xs">chmod +x /usr/local/bin/backup-ar-raid.sh</code>):
-                        </p>
-
-                        <!-- Bash Backup Script -->
-                        <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 mb-4">
-                            <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                                <span class="text-xs font-mono text-slate-300">/usr/local/bin/backup-ar-raid.sh</span>
-                                <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                    <span>คัดลอก</span>
-                                </button>
-                            </div>
-                            <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code>#!/usr/bin/env bash
+                <h3 class="sub-h">7.4 Backup</h3>
+                <div class="code-wrap">
+                    <div class="code-bar"><span class="text-xs font-mono text-slate-300">/usr/local/bin/backup-ar-run.sh</span><button onclick="copyCode(this)" class="copy-btn"><span>คัดลอก</span></button></div>
+                    <pre><code>#!/usr/bin/env bash
 set -euo pipefail
 
 DATE=$(date +"%Y%m%d_%H%M")
-BACKUP_DIR="/var/backups/ar-raid"
-DB_NAME="raid_db"
-
+BACKUP_DIR="/var/backups/ar-run"
 mkdir -p "$BACKUP_DIR"
 
-# 1. สำรองข้อมูล PostgreSQL (ใช้สิทธิ์ user postgres หรือ ~/.pgpass)
-sudo -u postgres pg_dump -F c -f "$BACKUP_DIR/raid_${DATE}.backup" "$DB_NAME"
+# DB อยู่ที่ 192.168.100.99:5433 รหัสผ่านอยู่ใน ~/.pgpass (chmod 600) ของ user ที่รัน cron
+pg_dump -h 192.168.100.99 -p 5433 -U run_app -F c -f "$BACKUP_DIR/run_${DATE}.backup" ar_run
 
-# 2. ลบไฟล์เก่าที่เกิน 14 วัน เพื่อไม่ให้ Disk เต็ม
 find "$BACKUP_DIR" -name "*.backup" -type f -mtime +14 -delete
 
-# 3. (แนะนำเพิ่มเติม) ส่งต่อไปยัง Off-site Storage เช่น NAS / S3 / Google Drive
-# rclone copy "$BACKUP_DIR/raid_${DATE}.backup" remote:ar-raid-backups/</code></pre>
-                        </div>
-
-                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mb-2">ตั้งเวลาผ่าน Cron (<code class="font-mono text-xs">sudo crontab -e</code>):</p>
-                        <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100">
-                            <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                                <span class="text-xs font-mono text-slate-300">crontab -e</span>
-                                <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                    <span>คัดลอก</span>
-                                </button>
-                            </div>
-                            <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code># สำรองข้อมูลทุกคืนเวลา 02:00 น.
-0 2 * * * /usr/local/bin/backup-ar-raid.sh >> /var/log/ar-raid-backup.log 2>&1
-
-# (เฉพาะวันจัดงาน) เปิดคอมเมนต์บรรทัดล่างเพื่อ Backup ทุก 1 ชั่วโมง
-# 0 * * * * /usr/local/bin/backup-ar-raid.sh >> /var/log/ar-raid-backup.log 2>&1</code></pre>
-                        </div>
-                    </article>
+# rclone copy "$BACKUP_DIR/run_${DATE}.backup" remote:ar-run-backups/</code></pre>
                 </div>
+                <div class="code-wrap">
+                    <div class="code-bar"><span class="text-xs font-mono text-slate-300">crontab ของ arrun</span><button onclick="copyCode(this)" class="copy-btn"><span>คัดลอก</span></button></div>
+                    <pre><code># ทุกคืน 02:20 (เลี่ยงชนกับ backup ของระบบอื่นตอน 02:00)
+20 2 * * * /usr/local/bin/backup-ar-run.sh &gt;&gt; /var/log/ar-run-backup.log 2&gt;&amp;1
+
+# (เฉพาะวันจัดงาน) ทุก 1 ชั่วโมง
+# 20 * * * * /usr/local/bin/backup-ar-run.sh &gt;&gt; /var/log/ar-run-backup.log 2&gt;&amp;1</code></pre>
+                </div>
+                <p class="txt">ระหว่างแข่ง ข้อมูลอันดับอยู่ใน Redis ถ้า VM ล่มกลางรอบ ให้ถือว่ารอบนั้นเป็นโมฆะและเริ่มใหม่ log ใน PostgreSQL ใช้ตรวจสอบย้อนหลังเท่านั้น</p>
             </section>
 
-            <!-- Section 4: Ubuntu VM Spec & Setup -->
-            <section id="section-4" class="mb-12 scroll-mt-20">
-                <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3 mb-5">
-                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-ubuntu-500 text-white text-sm font-bold">4</span>
-                    สเปก Ubuntu VM และรายการติดตั้งเพิ่มเติม
-                </h2>
-
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr>
-                                    <th class="px-5 py-3.5 w-1/4">หมวด</th>
-                                    <th class="px-5 py-3.5 w-3/4">รายการที่แนะนำ</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr>
-                                    <td class="px-5 py-4 font-semibold text-slate-900 dark:text-white align-top">สเปก VM ขั้นต่ำ</td>
-                                    <td class="px-5 py-4">
-                                        <strong>CPU:</strong> 4 vCPU, <strong>RAM:</strong> 8 GB, <strong>Disk:</strong> 60–100 GB SSD (รองรับผู้เล่นรุมตีบอสพร้อมกัน 100–300 คน — Ubuntu 24.04 LTS ประหยัด RAM กว่า Windows Server มาก)
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="px-5 py-4 font-semibold text-slate-900 dark:text-white align-top">ซอฟต์แวร์หลัก</td>
-                                    <td class="px-5 py-4">
-                                        <strong>Node.js (LTS)</strong>, <strong>PostgreSQL</strong>, <strong>Nginx</strong>, <strong>PM2</strong>, <strong>Redis Server</strong> (แนะนำมากสำหรับ <code class="font-mono text-xs">DECRBY</code> &amp; Top Damage) และ Cloudflare Tunnel (<code class="font-mono text-xs">cloudflared</code>)
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="px-5 py-4 font-semibold text-slate-900 dark:text-white align-top">เครือข่ายหน้างาน</td>
-                                    <td class="px-5 py-4">
-                                        เตรียมสัญญาณ <strong>Wi-Fi (Access Point) ในโถงกลาง / ห้องประชุมใหญ่</strong> ให้รองรับจำนวนเครื่องพนักงานที่จะเข้ามาสแกนและแตะรัวพร้อมกันได้โดยไม่หลุด
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="px-5 py-4 font-semibold text-slate-900 dark:text-white align-top">เครื่องมือเสริม</td>
-                                    <td class="px-5 py-4">
-                                        <code class="font-mono text-xs">git</code>, <code class="font-mono text-xs">ufw</code>, <code class="font-mono text-xs">htop</code>, <code class="font-mono text-xs">curl</code>, <code class="font-mono text-xs">unzip</code>, <code class="font-mono text-xs">rclone</code> (สำหรับส่ง Backup ไป NAS / S3 / Google Drive)
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="px-5 py-4 font-semibold text-slate-900 dark:text-white align-top">การตั้งค่าความปลอดภัย OS</td>
-                                    <td class="px-5 py-4">
-                                        ตั้ง Timezone เป็น <code class="font-mono text-xs">Asia/Bangkok</code> และเปิด NTP Sync, <strong>ปิด Root SSH Login / ใช้ SSH Key เท่านั้น</strong>, ตั้งค่า <strong>unattended-upgrades</strong> สำหรับ Security Patch และจำกัด SSH (22) ผ่าน VPN
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Quick Install Script -->
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">คำสั่งติดตั้งและตั้งค่าเริ่มต้นบน Ubuntu 24.04 LTS</h3>
-                <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 shadow-sm page-break-inside-avoid">
-                    <div class="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700">
-                        <span class="text-xs font-mono text-slate-300">Ubuntu Terminal (Initial Setup)</span>
-                        <button onclick="copyCode(this)" class="copy-btn flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            <span>คัดลอก</span>
-                        </button>
-                    </div>
-                    <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code># 1. อัปเดตระบบและติดตั้ง Nginx, PostgreSQL, Redis และเครื่องมือพื้นฐาน
-sudo apt update &amp;&amp; sudo apt upgrade -y
-sudo apt install -y git ufw htop curl unzip ca-certificates nginx postgresql redis-server unattended-upgrades
-
-# 2. ติดตั้ง Node.js LTS (เวอร์ชัน 22.x)
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# 3. ติดตั้ง PM2 แบบ Global
-sudo npm install -g pm2
-
-# 4. ตั้งค่า Timezone และเปิด NTP Time Sync
-sudo timedatectl set-timezone Asia/Bangkok
-sudo timedatectl set-ntp true
-
-# 5. ตั้งค่า UFW Firewall (ปิด 5432, 6379, 3001-3005 จากภายนอก)
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw allow 22/tcp    # แนะนำให้จำกัด IP ผ่าน VPN เช่น: sudo ufw allow from 10.8.0.0/24 to any port 22
-sudo ufw enable</code></pre>
-                </div>
+            <!-- Section 8: Resources & Risks -->
+            <section id="section-8" class="mb-14 scroll-mt-20">
+                <h2 class="sec-h"><span class="sec-n">8</span>ทรัพยากรและความเสี่ยง</h2>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>หมวด</th><th>รายละเอียด</th></tr></thead>
+                        <tbody>
+                            <tr><td class="k">VM ปัจจุบัน</td><td>2 vCPU / 3.3 GB ใช้ร่วมกับเกมเดิม + bookshop + todo-list <strong>ไม่ควรเกิน ~150 คนต่อรอบ</strong> จนกว่าจะเพิ่มเป็น 4 vCPU / 8 GB ห้ามจัดงานสองเกมพร้อมกัน load test เฉพาะตอนไม่มีงาน และยิงจากเครื่องอื่น</td></tr>
+                            <tr><td class="k">เครือข่ายหน้างาน</td><td>Wi-Fi ในโถง/ห้องประชุมต้องรับมือถือทั้งหมดพร้อมกัน แต่ละเครื่องส่ง 1 request/วินาที + WebSocket 1 เส้น</td></tr>
+                            <tr><td class="k">มือถือ</td><td>เปิดกล้องต่อเนื่อง 2 นาทีทำให้เครื่องเก่าร้อน ฉากวาดแบบ 2D เป็นหลัก มีโหมดไม่ใช้กล้อง</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>ความเสี่ยง</th><th>รับมือ</th></tr></thead>
+                        <tbody>
+                            <tr><td>Latency ทำให้แตะขวดไม่ทันก่อนขวดออกจากจอ</td><td>tolerance ± 300–400ms, ซิงก์นาฬิกาจาก <code class="c">serverNow</code> ทุกคำตอบ, Client ทำนายผลก่อน, ปรับ <code class="c">BOTTLE_TRAVEL_MS</code> หลังซ้อม</td></tr>
+                            <tr><td>Client ทำนายไม่ตรง Server ระยะ "กระตุก"</td><td>ปรับนุ่ม (lerp) เข้าหาค่า Server ไม่ดีดกลับทันที</td></tr>
+                            <tr><td>Lua + events ทำให้แต่ละชุดหนักขึ้นบน 2 vCPU</td><td>Lua 1 ครั้ง/request, ส่งทุก 1000ms, load test ซ้ำ</td></tr>
+                            <tr><td>บอท/แมโครกดเร็ว หรือเก็บขวดอัตโนมัติ</td><td>เพดานกดตามเวลาจริง, flag พฤติกรรมสมบูรณ์เกินมนุษย์, ส่งตารางขวดทีละช่วง</td></tr>
+                            <tr><td>ความไม่แฟร์จากเครื่องช้า/จอเล็ก</td><td>ระยะและผลขวดตัดสินที่ Server ไม่ขึ้นกับ FPS, ปุ่มใหญ่ตำแหน่งตายตัว</td></tr>
+                            <tr><td>สมดุลสองปุ่มผิด → ปุ่มใดปุ่มหนึ่งไร้ค่า หรือเกมจบเร็วเกิน</td><td>ข้อเสนอ 1.2.1 และปรับจากผลซ้อม R4</td></tr>
+                            <tr><td>ปนกับข้อมูลของระบบอื่นบน VM</td><td>DB/prefix/พอร์ต/user แยก, <code class="c">assertConfig()</code>, deploy.sh ล็อกจนกว่าฝั่ง VM พร้อม</td></tr>
+                            <tr><td>ขวดเบียร์ในที่ทำงาน</td><td>ผู้ใช้ตัดสินใจคงไว้ ถ้าถูกทักท้วงเปลี่ยนเป็นขวดน้ำหวานได้โดยกติกาไม่เปลี่ยน (แค่รูปและชื่อ)</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
             </section>
 
-            <section id="section-5" class="mb-12 scroll-mt-20">
-                <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3 mb-5">
-                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-ubuntu-500 text-white text-sm font-bold">5</span>
-                    ส่วนเพิ่มเติม v1.1: เสียงประกอบ, ควิซ 30 ข้อ และสกิล 4 แบบ
-                </h2>
-                <div class="mb-6 px-4 py-3 rounded-xl text-sm bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60">
-                    <strong>สถานะ (19 ธ.ค. 2026):</strong> ข้อ 5.1 เสียงประกอบ, 5.2 สกิล 4 แบบ และ 5.3 ควิซ 30 ข้อ <strong>ใช้งานแล้ว</strong> (ขึ้น production) ไฟล์เสียงทั้งหมดเป็น CC0 แหล่งที่มาอยู่ที่ <code class="font-mono text-xs">web/public/assets/audio/LICENSE.md</code> ยังต้องทดสอบเสียงบนมือถือ iOS/Android จริง และแก้ควิซ 22 ข้อใหม่ (ตัวอย่างทั่วไป) เป็นเรื่องของบริษัทจริง
-                </div>
-
-                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">ส่วนนี้เป็นฟีเจอร์เสริมที่ไม่เปลี่ยนสถาปัตยกรรมหลัก: ยังใช้ Redis <code class="font-mono text-xs">DECRBY</code> + <code class="font-mono text-xs">ZSET</code>, JWT + Nonce, และคำนวณดาเมจที่ Server เท่านั้น ไม่มี service ใหม่ ไม่มี port ใหม่ และไม่ต้องเพิ่ม library</p>
-
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.1 เสียงประกอบระหว่างตีบอส</h3>
-
-                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4"><strong>หลักคิด:</strong> พนักงานเกือบ 300 คนยืนอยู่ในโถงเดียวกัน ถ้าทุกเครื่องเปิดเพลงพื้นหลังพร้อมกันจะกลายเป็นเสียงรบกวน จึงแยกหน้าที่ตามอุปกรณ์</p>
-
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr><th class="px-5 py-3.5">อุปกรณ์</th><th class="px-5 py-3.5">เสียงที่เล่น</th><th class="px-5 py-3.5">ค่าเริ่มต้น</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">จอทีวี <code class="font-mono text-xs">/tv</code></td><td class="px-5 py-3 align-top">เพลงประกอบหลัก (วนซ้ำ) เพลงช่วงท้าย (HP ≤ 30% หรือเหลือเวลา ≤ 60 วินาที ค่อย ๆ เฟดสลับ) เสียง Victory / หมดเวลา เสียงเตือนเมื่อมีคนใช้ Ultimate หรือ Rally</td><td class="px-5 py-3 align-top">เปิด (ต่อลำโพงโถงกลาง)</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">มือถือ <code class="font-mono text-xs">/play</code></td><td class="px-5 py-3 align-top">เอฟเฟกต์สั้น ๆ: แตะโดนบอส, สกิลทั้ง 4 แบบ, ตอบควิซถูก/ผิด, ชาร์จพร้อมใช้, Victory</td><td class="px-5 py-3 align-top">เปิดเอฟเฟกต์ (เบา) / <strong>เพลงพื้นหลังปิด</strong> มีปุ่ม 🔊 เปิดเองได้</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">ข้อจำกัดของเบราว์เซอร์ที่ต้องรับมือ</h3>
-
-                <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 mb-4">
-                    <li><strong>Autoplay:</strong> เบราว์เซอร์ไม่ให้เล่นเสียงจนกว่าผู้ใช้จะแตะหน้าจอ มือถือแก้โดยเริ่มเสียงตอนกดปุ่ม "สแกนป้าย" / "เล่นแบบไม่ใช้กล้อง" ส่วนจอทีวีให้แสดงปุ่ม "แตะเพื่อเปิดเสียง" ครั้งเดียว หรือเปิด Chrome แบบ kiosk ด้วย <code class="font-mono text-xs">--autoplay-policy=no-user-gesture-required</code></li>
-                    <li><strong>iOS:</strong> สวิตช์ปิดเสียง (silent switch) จะปิดเสียงเว็บด้วย ต้องแจ้งผู้เล่นในหน้า lobby ว่ามือถือต้องไม่อยู่โหมดเงียบ</li>
-                    <li><strong>ขนาดไฟล์:</strong> รวมไม่เกิน ~3 MB เพลงหลักแบบ mp3 ไม่เกิน ~1.5 MB (วนซ้ำได้ไม่สะดุด) เอฟเฟกต์เป็น mp3 สั้น ๆ รวมกันไม่เกิน ~500 KB โหลดล่วงหน้าตอนเข้าหน้า lobby เพื่อไม่ให้ Wi-Fi โถงกลางสะดุดตอนเล่น</li>
-                    <li><strong>ลิขสิทธิ์:</strong> ใช้เฉพาะไฟล์ที่ซื้อสิทธิ์หรือเป็น CC0 / royalty-free ที่ใช้ในองค์กรได้ ห้ามใช้เพลงเกม/หนังที่มีลิขสิทธิ์ และให้จดแหล่งที่มาไว้ที่ <code class="font-mono text-xs">web/public/assets/audio/LICENSE.md</code></li>
+            <!-- Section 9: Roadmap -->
+            <section id="section-9" class="mb-12 scroll-mt-20">
+                <h2 class="sec-h"><span class="sec-n">9</span>ลำดับงานและการตัดสินใจ</h2>
+                <h3 class="sub-h">9.1 ลำดับงาน (ราว 3–4 วันทำงาน)</h3>
+                <div class="card"><div class="overflow-x-auto">
+                    <table class="tbl">
+                        <thead><tr><th>งาน</th><th>รายละเอียด</th><th>เวลา</th><th>สถานะ</th></tr></thead>
+                        <tbody>
+                            <tr><td class="k">R0 แยกสภาพแวดล้อม</td><td>พอร์ต 3021–3025, prefix run:, assertConfig, create-run-db.sql, ล็อก deploy.sh</td><td>0.5 วัน</td><td>✅ dev (DB ar_run สร้างแล้ว) · เหลือฝั่ง VM</td></tr>
+                            <tr><td class="k">R1 Core Server</td><td>ระยะ + Power Level + ตารางขวด + events + เส้นชัย + smoke</td><td>1 วัน</td><td>✅ smoke ผ่านทั้งหมด (Lua รันบน dev ผ่าน fengari) · เหลือทดสอบกับ Redis จริงบน VM</td></tr>
+                            <tr><td class="k">R2 จอทีวี + Admin</td><td>ลู่ Top 10, ผู้ชนะ, ฟอร์มสนาม, สรุปผล</td><td>0.5 วัน</td><td>✅ E2E headless Chrome ผ่าน (Power/×2 บนลู่, รายการต้องสงสัยในสรุปผล)</td></tr>
+                            <tr><td class="k">R3 มือถือ RunStage</td><td>ฉาก, ปุ่มสองนิ้ว, แตะขวด, ซิงก์นาฬิกา, ทำนายผล, เสียง</td><td>1 วัน</td><td>✅ Canvas 2D (กล้อง/ไม่ใช้กล้อง) · เหลือมือถือ iOS/Android จริง</td></tr>
+                            <tr><td class="k">R4 สมดุล + load test</td><td>ซ้อม 20–30 คน ปรับตัวเลข 1.2, load test จากเครื่องอื่น</td><td>0.5–1 วัน</td><td>◐ load test เขียนใหม่ ผ่านบน dev (ระยะตรง 3 แหล่ง) · เหลือ 300 คนบน VM + ซ้อมจริง</td></tr>
+                            <tr><td class="k">R5 Deploy</td><td>ฝั่ง VM (user, โฟลเดอร์, Nginx 8082, UFW, PM2), hostname ใน tunnel, ทดสอบ iOS/Android จริง, ล้างข้อมูลทดสอบ</td><td>0.5 วัน</td><td>รอ (ไฟล์ infra พร้อม, deploy.sh ยังล็อก)</td></tr>
+                            <tr><td class="k">(เสริม) เปลี่ยนชื่อในโค้ด</td><td>เปลี่ยนชื่อโฟลเดอร์ service / path / ตารางตาม 2.3 ต้องแก้ Nginx, PM2, migration พร้อมกัน ทำหลังงานจบได้</td><td>0.5 วัน</td><td>ยังไม่วางแผน</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+                <h3 class="sub-h">ทดสอบที่ต้องมี</h3>
+                <ul class="ul">
+                    <li><strong>smoke:</strong> วิ่งรัว, กระโดดรัว, เพดานรวมและเพดานกระโดด, เก็บน้ำ, แตะขวดเปล่า/เบียร์, แตะขวดซ้ำไม่ได้ผล, Power ×2 และหมดอายุ, เส้นชัยและจบรอบเมื่อครบ 10 คน, หยุดชั่วคราว/ต่อ</li>
+                    <li><strong>load:</strong> ผู้เล่นจำลองกดสองปุ่ม + แตะขวด + ใช้ Power ×2 ตรวจระยะรวมตรงกัน 3 แหล่ง (Redis, คำตอบ API, log ใน DB) ไม่มี 5xx</li>
                 </ul>
 
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">แนวทางพัฒนา</h3>
-
-                <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 mb-4">
-                    <li>เพิ่มไฟล์เดียว <code class="font-mono text-xs">web/src/audio.ts</code> ใช้ Web Audio API ของเบราว์เซอร์ (ไม่ใช้ library): โหลดเอฟเฟกต์เป็น buffer, เพลงหลักใช้ <code class="font-mono text-xs">HTMLAudioElement</code> วนซ้ำ มีฟังก์ชัน <code class="font-mono text-xs">play(name)</code>, <code class="font-mono text-xs">music(on)</code>, <code class="font-mono text-xs">setMuted()</code> เก็บค่าปิด/เปิดใน <code class="font-mono text-xs">localStorage</code></li>
-                    <li>ไฟล์เสียงวางที่ <code class="font-mono text-xs">web/public/assets/audio/</code> (mp3 อย่างเดียว เล่นได้ทุกเครื่องรวม iOS)</li>
-                    <li><strong>ไม่ต้องแก้ฝั่ง Server</strong> ทุกเหตุการณ์ที่ต้องใช้เสียงมีอยู่แล้ว: Play ใช้ผลตอบกลับของ tap/skill/quiz และ TV ใช้ WebSocket event <code class="font-mono text-xs">raid_start / skill / last_hit / raid_end</code> กับ snapshot</li>
-                    <li><strong>Nginx:</strong> CSP มี <code class="font-mono text-xs">media-src 'self'</code> อยู่แล้ว ต้องเพิ่มนามสกุล <code class="font-mono text-xs">mp3</code> เข้า location ที่ cache 1 ชั่วโมง (ชื่อไฟล์ไม่มี hash เหมือน .mind/.glb)</li>
+                <h3 class="sub-h">9.2 การตัดสินใจที่ยืนยันแล้ว</h3>
+                <ul class="ul">
+                    <li>✅ <strong>แข่งรายบุคคล</strong> ทุกคนอยู่สนามเดียวกัน</li>
+                    <li>✅ <strong>กระโดด = กดรัวเพื่อได้ระยะเพิ่ม</strong> เป็นปุ่มที่ 2 ไม่มีกระโดดหลบ</li>
+                    <li>✅ <strong>ขวดน้ำ +1, ขวดเปล่า −1, ขวดเบียร์ −2</strong> เมื่อแตะโดน Power Level 0–5</li>
+                    <li>✅ <strong>สนาม 200 ม. / 120 วินาที / จบเมื่อ 10 คนถึง / รางวัล Top 3</strong></li>
+                    <li>✅ <strong>ควิซ</strong> ใช้ชาร์จ Power ×2</li>
+                    <li>✅ <strong>ขวดเบียร์</strong> คงไว้ (เปลี่ยนเป็นขวดน้ำหวานได้ภายหลัง)</li>
                 </ul>
-
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.2 สกิลโจมตี 4 แบบ (เดิม 2)</h3>
-
-                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">เพิ่ม 2 สกิลที่เป็น <strong>บัฟ</strong> (ไม่ใช่ดาเมจก้อนเดียว) เพื่อให้เกิดการเล่นเป็นทีม และทำให้ผู้เล่นมีเหตุผลต้องตอบควิซหลายแบบ</p>
-
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr><th class="px-5 py-3.5">สกิล</th><th class="px-5 py-3.5">ผล</th><th class="px-5 py-3.5">ควิซที่ใช้ปลดล็อก</th><th class="px-5 py-3.5">ค่าตั้งต้น (ปรับใน .env)</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">⚡ Critical</td><td class="px-5 py-3 align-top">ดาเมจก้อนเดียว (เดิม)</td><td class="px-5 py-3 align-top">ง่าย</td><td class="px-5 py-3 align-top"><code class="font-mono text-xs">CRITICAL_DAMAGE=1000</code></td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">🔥 Ultimate</td><td class="px-5 py-3 align-top">ดาเมจก้อนเดียว (เดิม)</td><td class="px-5 py-3 align-top">ยาก</td><td class="px-5 py-3 align-top"><code class="font-mono text-xs">ULTIMATE_DAMAGE=5000</code></td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">💨 Overdrive (ใหม่)</td><td class="px-5 py-3 align-top">บัฟ<strong>ส่วนตัว</strong>: ดาเมจการแตะของผู้ใช้เองเพิ่ม +200% (รวมเป็น ×3) นาน 10 วินาที</td><td class="px-5 py-3 align-top">ปานกลาง</td><td class="px-5 py-3 align-top"><code class="font-mono text-xs">OVERDRIVE_MULT=3</code><br><code class="font-mono text-xs">OVERDRIVE_SEC=10</code></td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">📣 Rally (ใหม่)</td><td class="px-5 py-3 align-top">บัฟ<strong>ทั้งทีม</strong>: ดาเมจการแตะของทุกคนเพิ่ม +100% (รวมเป็น ×2) นาน 8 วินาที มี cooldown ทั้งรอบ 60 วินาที กันไม่ให้เปิดค้าง</td><td class="px-5 py-3 align-top">ปานกลาง (หัวข้อทีมเวิร์ก / วัฒนธรรมองค์กร)</td><td class="px-5 py-3 align-top"><code class="font-mono text-xs">RALLY_MULT=2</code><br><code class="font-mono text-xs">RALLY_SEC=8</code><br><code class="font-mono text-xs">RALLY_COOLDOWN_SEC=60</code></td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">ถ้ามีทั้ง Overdrive และ Rally พร้อมกัน ให้ <strong>บวกโบนัส</strong> ไม่คูณกัน (1 + 2 + 1 = ×4 สูงสุด) กันดาเมจพุ่งเกินคาด ตัวเลขทั้งหมดเป็นค่าเริ่มต้น ต้องปรับตามผลซ้อมจริง: Overdrive เต็มเวลาให้ดาเมจเพิ่มราว 1,900 (ใกล้เคียง Ultimate) ส่วน Rally ให้ดาเมจรวมทีมเพิ่มตามจำนวนคนที่กำลังแตะ ควรทดลองกับ load test แล้วค่อยปรับ HP บอส</p>
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">วิธีทำงานฝั่ง Server (ยังคงกฎเดิมทุกข้อ)</h3>
-
-                <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 shadow-sm mb-6">
-                    <pre class="p-4 text-xs sm:text-sm font-mono overflow-x-auto leading-relaxed"><code>POST /api/attack/skill {nonce, skill}     # ใช้ endpoint เดิม skill = critical | ultimate | overdrive | rally
-  1. consume nonce + ตรวจว่าชาร์จไว้แล้ว (getDel charge) เหมือนเดิม
-  2. critical / ultimate → หัก HP ด้วย applyDamage (เหมือนเดิม)
-  3. overdrive → SET raid:{id}:buff:{empId}  = mult  EX OVERDRIVE_SEC
-  4. rally     → SET raid:{id}:rally-cd NX EX RALLY_COOLDOWN_SEC   (ไม่ได้ = 409 rally_cooldown และไม่ใช้ charge)
-                 SET raid:{id}:buff:team    = mult  EX RALLY_SEC
-  5. publish event {type:'skill', skill, name, until} ไปจอทีวีผ่าน Redis Pub/Sub
-
-POST /api/attack/tap
-  - อ่านบัฟด้วย MGET ครั้งเดียว (buff:team + buff:{empId}) แล้วคูณกับ TAP_DAMAGE ที่ Server
-  - จำนวนแตะยังถูกจำกัดด้วย MAX_TAPS_PER_SEC เหมือนเดิม Client ส่งตัวคูณมาเองไม่ได้</code></pre>
-                </div>
-
-                <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 mb-4">
-                    <li><strong>ห้ามเก็บบัฟในหน่วยความจำของ process</strong> (attack-service รัน 2 instance) เก็บใน Redis ทั้งหมดและให้หมดอายุเองด้วย TTL</li>
-                    <li>การใช้สกิลบันทึกลง <code class="font-mono text-xs">damage_logs</code> เป็นแถว <code class="font-mono text-xs">kind=overdrive|rally</code> (damage = 0) เพื่อให้หน้าสรุปผลนับจำนวนสกิลได้ (query เดิมนับ <code class="font-mono text-xs">kind &lt;&gt; 'tap'</code> อยู่แล้ว) ดาเมจที่เพิ่มจากบัฟจะอยู่ในแถว tap ตามปกติ</li>
-                    <li>ทุกการแตะ/ใช้สกิลต้องอ่าน Redis เพิ่ม 1 ครั้ง (MGET) VM ปัจจุบัน 2 vCPU ใกล้เต็มที่ 300 คน จึงต้องวัด load test ซ้ำหลังเพิ่ม</li>
-                    <li>จอทีวีแสดงแถบ "Rally กำลังทำงาน" จาก event และฟิลด์ <code class="font-mono text-xs">buffs</code> ใน snapshot (เพื่อให้คนที่เปิดจอทีวีทีหลังเห็นด้วย)</li>
-                </ul>
-
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.3 ควิซ 30 ข้อ</h3>
-
-                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">เดิมมีตัวอย่าง 8 ข้อ และเลือกสุ่มทั้งหมด ผู้ใช้ไม่รู้ว่าจะได้สกิลอะไร ทำให้สกิลบางแบบหายาก จึงเปลี่ยนให้ <strong>ผู้เล่นเลือกสกิลที่อยากชาร์จก่อน</strong> แล้ว Server สุ่มคำถามจากกลุ่มของสกิลนั้น</p>
-
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr><th class="px-5 py-3.5">สกิล</th><th class="px-5 py-3.5">จำนวนข้อ</th><th class="px-5 py-3.5">ระดับ/หัวข้อ</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">⚡ Critical</td><td class="px-5 py-3 align-top">10</td><td class="px-5 py-3 align-top">ง่าย: ความปลอดภัยไซเบอร์ / ความปลอดภัยในที่ทำงาน / ประหยัดพลังงาน</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">💨 Overdrive</td><td class="px-5 py-3 align-top">7</td><td class="px-5 py-3 align-top">ปานกลาง: นโยบายและขั้นตอนทำงานของบริษัท</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">📣 Rally</td><td class="px-5 py-3 align-top">7</td><td class="px-5 py-3 align-top">ปานกลาง: ทีมเวิร์ก วัฒนธรรมองค์กร ค่านิยมบริษัท</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">🔥 Ultimate</td><td class="px-5 py-3 align-top">6</td><td class="px-5 py-3 align-top">ยาก: เหตุฉุกเฉิน, ข้อมูลเฉพาะของบริษัท</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">รวม</td><td class="px-5 py-3 align-top">30</td><td class="px-5 py-3 align-top">ข้อ 1–8 เดิมคงไว้ เพิ่มอีก 22 ข้อ</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 mb-4">
-                    <li><strong>API:</strong> <code class="font-mono text-xs">GET /api/boss/quiz?skill=rally</code> (ไม่ส่ง <code class="font-mono text-xs">skill</code> = สุ่มเหมือนเดิม) <code class="font-mono text-xs">POST /api/boss/quiz/answer</code> เหมือนเดิม ถ้าตอบถูกได้ 1 charge ของสกิลนั้น</li>
-                    <li><strong>ไม่ให้ซ้ำ:</strong> จำ id ข้อที่คนนี้เจอแล้วในรอบนี้ใน Redis (<code class="font-mono text-xs">raid:{id}:quizseen:{empId}</code> ใช้ SADD/SMEMBERS) เลือกสุ่มจากข้อที่ยังไม่เจอ ถ้าหมดกลุ่มให้เริ่มวนใหม่ ต้องเพิ่มคำสั่ง set ลงใน store ทั้งแบบ Redis และ in-memory</li>
-                    <li><strong>เนื้อหา:</strong> 22 ข้อใหม่เป็นคำถามตัวอย่างทั่วไป เจ้าของงานต้องแก้เป็นเรื่องของบริษัทจริงผ่านหน้า <code class="font-mono text-xs">/admin</code> (เพิ่มตัวเลือกสกิลให้ครบ 4 แบบในฟอร์ม) หรือถ้าต้องการแก้พร้อมกันทีเดียวให้เพิ่มสคริปต์นำเข้าควิซจาก CSV แบบเดียวกับ <code class="font-mono text-xs">import-employees</code></li>
-                    <li>การตรวจคำตอบยังทำที่ Server เท่านั้น และ cooldown ตอบควิซ 15 วินาทีต่อคนยังคงเดิม</li>
-                </ul>
-
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.4 สิ่งที่ต้องแก้ในโค้ด</h3>
-
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr><th class="px-5 py-3.5">ส่วน</th><th class="px-5 py-3.5">สิ่งที่ต้องทำ</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">db/schema.sql</code> + migration</td><td class="px-5 py-3 align-top">ขยาย CHECK ของ <code class="font-mono text-xs">quizzes.skill</code> และ <code class="font-mono text-xs">damage_logs.kind</code> ให้รับ overdrive, rally สร้างไฟล์ migration แยก (DB ตัวเดียวกับ production รันซ้ำได้ ไม่ลบข้อมูลเดิม) และเพิ่มควิซ 22 ข้อใน <code class="font-mono text-xs">seed.sql</code></td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">services/shared</code></td><td class="px-5 py-3 align-top">config: ค่า OVERDRIVE_* และ RALLY_* (มีค่าเริ่มต้นใน .env.example), keys: buff/rally-cd/quizseen, store: เพิ่ม mget และ set (sAdd/sMembers) ทั้ง 2 adapter</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">attack-service</code></td><td class="px-5 py-3 align-top">ข้อ 5.2: skill ใหม่ 2 แบบ, ตัวคูณดาเมจตอน tap</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">boss-service</code></td><td class="px-5 py-3 align-top">ข้อ 5.3: quiz?skill= และไม่สุ่มข้อซ้ำ</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">raid-status-service</code></td><td class="px-5 py-3 align-top">ส่ง buffs ใน snapshot และ event ของสกิลใหม่</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">web/</code></td><td class="px-5 py-3 align-top">Play: ปุ่มสกิล 4 ปุ่ม (2×2) + เลือกสกิลก่อนชาร์จ + ตัวนับเวลาบัฟ, Tv: แถบบัฟและไอคอนสกิลใหม่, Admin: ตัวเลือกสกิล 4 แบบ, BossStage: เอฟเฟกต์ใหม่, ไฟล์ <code class="font-mono text-xs">audio.ts</code> + ไฟล์เสียง</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">infra/nginx/ar-raid</code></td><td class="px-5 py-3 align-top">เพิ่ม mp3 ใน location ที่ cache 1 ชั่วโมง แล้ว deploy + reload</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white"><code class="font-mono text-xs">tests/</code></td><td class="px-5 py-3 align-top">smoke: ใช้ครบ 4 สกิล, Rally ซ้ำในช่วง cooldown ได้ 409 และไม่เสีย charge, บัฟหมดอายุแล้วดาเมจกลับเป็นปกติ, ควิซไม่ซ้ำ  load: ใส่การใช้สกิลปะปนเข้าไปในผู้เล่นจำลอง</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.5 ความเสี่ยงและวิธีรับมือ</h3>
-
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr><th class="px-5 py-3.5">ความเสี่ยง</th><th class="px-5 py-3.5">วิธีรับมือ</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">VM 2 vCPU เต็มอยู่แล้วที่ 300 คน การอ่านบัฟเพิ่มอีก 1 ครั้งต่อการแตะอาจทำให้ช้าลง</td><td class="px-5 py-3 align-top">ใช้ MGET ครั้งเดียว วัด load test ซ้ำบน VM ถ้ายังช้ากว่าเดิมมากให้เพิ่ม vCPU</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">เสียงไม่ดังบน iOS หรือไม่เล่นเอง</td><td class="px-5 py-3 align-top">เริ่มเสียงตอนผู้ใช้กดปุ่ม, แจ้งเรื่องโหมดเงียบ, ทดสอบมือถือจริงทั้ง iOS และ Android</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">มือถือหลายเครื่องเปิดเพลงพร้อมกันเป็นเสียงรบกวน</td><td class="px-5 py-3 align-top">ปิดเพลงบนมือถือเป็นค่าเริ่มต้น เล่นเพลงหลักที่จอทีวีเท่านั้น</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">สกิลบัฟทำให้ดาเมจไม่สมดุล (บอสตายเร็วหรือไม่ตายเลย)</td><td class="px-5 py-3 align-top">ค่าทั้งหมดอยู่ใน .env ปรับได้ไม่ต้องแก้โค้ด ซ้อมจริงแล้วจูนตัวคูณ ระยะเวลา และ HP บอส</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">ไฟล์เสียงมีปัญหาลิขสิทธิ์</td><td class="px-5 py-3 align-top">ใช้เฉพาะแหล่งที่ใช้ในองค์กรได้ และจดแหล่งที่มาใน LICENSE.md</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">แก้ CHECK ใน DB ที่ใช้ร่วมกับ production</td><td class="px-5 py-3 align-top">migration ทำเป็นขั้นตอนเดียว (ลบ constraint เดิมแล้วเพิ่มใหม่ที่กว้างกว่าเดิม) ไม่กระทบข้อมูลเดิม และรันก่อน deploy โค้ดใหม่</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.6 ลำดับงานและเวลาโดยประมาณ (รวมราว 1 วันทำงาน)</h3>
-
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr><th class="px-5 py-3.5">ลำดับ</th><th class="px-5 py-3.5">งาน</th><th class="px-5 py-3.5">เวลา</th><th class="px-5 py-3.5">Done เมื่อ</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">1</td><td class="px-5 py-3 align-top">ควิซ 30 ข้อ + เลือกสกิลก่อนชาร์จ + ไม่ซ้ำ + migration DB</td><td class="px-5 py-3 align-top">2–3 ชม.</td><td class="px-5 py-3 align-top">ได้ควิซครบ 4 กลุ่ม เล่นผ่าน API ได้</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">2</td><td class="px-5 py-3 align-top">สกิล Overdrive / Rally ฝั่ง Server + ปุ่มบนมือถือและจอทีวี</td><td class="px-5 py-3 align-top">3–4 ชม.</td><td class="px-5 py-3 align-top">smoke test ผ่านทั้ง 4 สกิล ดาเมจตรงกัน 3 แหล่ง</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">3</td><td class="px-5 py-3 align-top">เสียงประกอบ (ต้องมีไฟล์เสียงที่ถูกลิขสิทธิ์ก่อน)</td><td class="px-5 py-3 align-top">2–3 ชม.</td><td class="px-5 py-3 align-top">มือถือมีเอฟเฟกต์ จอทีวีมีเพลง</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">4</td><td class="px-5 py-3 align-top">load test + ทดสอบมือถือ iOS/Android + deploy</td><td class="px-5 py-3 align-top">1–2 ชม.</td><td class="px-5 py-3 align-top">ไม่มี 5xx, เสียงเล่นได้ทั้ง 2 ระบบ</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.7 ควบคุม Raid: หยุดชั่วคราว / ดำเนินการต่อ / สิ้นสุด</h3>
-                <p class="text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">หน้า <code class="font-mono text-xs">/admin</code> แยกการหยุดเป็น 2 แบบ: <strong>หยุดชั่วคราว</strong> เพื่อพักแล้วกลับมาเล่นต่อในรอบเดิม กับ <strong>สิ้นสุด</strong> เพื่อปิดรอบนี้ถาวรแล้วเริ่มรอบใหม่ (HP รีเซ็ตเต็ม)</p>
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm mb-6 page-break-inside-avoid">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold border-b border-slate-200 dark:border-slate-700">
-                                <tr><th class="px-5 py-3.5">ปุ่ม / API</th><th class="px-5 py-3.5">ผล</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-300">
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">⏸ หยุดชั่วคราว<br><code class="font-mono text-xs">POST /api/admin/raid/pause</code></td><td class="px-5 py-3 align-top">สถานะเป็น <code class="font-mono text-xs">paused</code> เก็บเวลาที่เหลือ (<code class="font-mono text-xs">remainingMs</code>) ไว้ ระหว่างนี้ <code class="font-mono text-xs">/api/attack/*</code> และควิซตอบ 409 <code class="font-mono text-xs">raid_not_active</code> (status=paused) เวลาไม่เดิน HP คะแนน และ charge ที่ชาร์จไว้ยังอยู่ จอทีวีและมือถือขึ้นหน้า "หยุดชั่วคราว"</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">⏵ ดำเนินการต่อ<br><code class="font-mono text-xs">POST /api/admin/raid/resume</code></td><td class="px-5 py-3 align-top">ตั้ง <code class="font-mono text-xs">endsAt = ตอนนี้ + remainingMs</code> กลับเป็น running มือถือที่เปิดอยู่จะเปิด session ใหม่เองและเล่นต่อได้ทันที ไม่ต้องล็อกอินใหม่</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">⏹ สิ้นสุด<br><code class="font-mono text-xs">POST /api/admin/raid/stop</code></td><td class="px-5 py-3 align-top">จบรอบนี้ (ทั้งจาก running และ paused) บันทึกเป็น <code class="font-mono text-xs">stopped</code> แล้วเริ่มรอบใหม่ด้วยปุ่ม "เริ่ม Raid" ซึ่งสร้าง raid ใหม่ HP เต็ม</td></tr>
-                                <tr><td class="px-5 py-3 align-top font-semibold text-slate-900 dark:text-white">▶ เริ่ม Raid<br><code class="font-mono text-xs">POST /api/admin/raid/start</code></td><td class="px-5 py-3 align-top">เริ่มไม่ได้ขณะมี raid ค้างอยู่ (running → 409 <code class="font-mono text-xs">raid_running</code>, paused → 409 <code class="font-mono text-xs">raid_paused</code>) ต้องสิ้นสุดก่อน</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <ul class="list-disc pl-6 space-y-1.5 text-slate-600 dark:text-slate-300 mb-6">
-                    <li>สถานะ <code class="font-mono text-xs">paused</code> อยู่ใน Redis (<code class="font-mono text-xs">raid:current</code>) เท่านั้น ใน PostgreSQL ตาราง <code class="font-mono text-xs">raids</code> ยังเป็น <code class="font-mono text-xs">running</code> เพื่อให้มีรอบที่ยังไม่จบได้แค่รอบเดียว (ไม่ต้องแก้ schema) ตอน resume จะอัปเดต <code class="font-mono text-xs">ends_at</code></li>
-                    <li>Pub/Sub มี event <code class="font-mono text-xs">raid_pause</code> / <code class="font-mono text-xs">raid_resume</code> และ snapshot มี <code class="font-mono text-xs">status: paused</code> + <code class="font-mono text-xs">remainingMs</code></li>
-                    <li>บัฟ Overdrive/Rally และ cooldown Rally เป็น TTL ใน Redis จึงยังนับเวลาต่อระหว่างที่หยุด (บัฟที่เหลือไม่กี่วินาทีอาจหมดไประหว่างพัก)</li>
-                    <li>ถ้าหยุดชั่วคราวไว้นาน nonce ของผู้เล่นจะหมดอายุ ไคลเอนต์เปิด session ใหม่ให้เอง</li>
-                </ul>
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.8 ผู้เล่นเข้าด้วยการพิมพ์ชื่อ ไม่เก็บผู้เล่นใน DB (v1.2)</h3>
-                <p class="text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">ผู้เล่น<strong>พิมพ์ชื่อแล้วกด "เข้าเล่น"</strong> ทุกครั้งที่เปิดหน้า <code class="font-mono text-xs">/play</code> ใหม่ ไม่ต้องมีรายชื่อพนักงาน และ<strong>ไม่บันทึกผู้เล่นลงตาราง <code class="font-mono text-xs">employees</code></strong> (เหลือเฉพาะ admin) แต่ log ระหว่างเล่นยังเก็บลง PostgreSQL ตามเดิม</p>
-                <ul class="list-disc pl-6 space-y-1.5 text-slate-600 dark:text-slate-300 mb-6">
-                    <li>API <code class="font-mono text-xs">POST /api/auth/join { name, deviceKey }</code> → JWT ชื่อยาว 2–30 ตัว ใช้ได้เฉพาะตัวอักษรไทย/อังกฤษ ตัวเลข ช่องว่าง และ <code class="font-mono text-xs">. _ -</code> (กันสัญลักษณ์แปลกและอีโมจิบนจอทีวี)</li>
-                    <li><strong>ชื่อห้ามซ้ำ</strong> (ไม่สนตัวพิมพ์เล็ก/ใหญ่และช่องว่างซ้ำ): จองไว้ใน Redis <code class="font-mono text-xs">player:name:{ชื่อ}</code> = <code class="font-mono text-xs">id:sha256(deviceKey)</code> ด้วย <code class="font-mono text-xs">SET NX</code> นาน <code class="font-mono text-xs">PLAYER_NAME_TTL_HOURS</code> (ค่าเริ่มต้น 24 ชม.) นับจากเข้าครั้งล่าสุด เครื่องอื่นที่ใช้ชื่อเดียวกันได้ 409 <code class="font-mono text-xs">name_taken</code></li>
-                    <li><code class="font-mono text-xs">deviceKey</code> = ค่าสุ่มที่เบราว์เซอร์สร้างและเก็บใน localStorage ทำให้<strong>เครื่องเดิมกลับมาใช้ชื่อเดิมได้</strong> (id เดิม ดาเมจในรอบเดียวกันต่อกัน) ถ้าเปลี่ยนเครื่องหรือล้างข้อมูลเบราว์เซอร์ต้องใช้ชื่อใหม่จนกว่าชื่อเดิมจะหมดอายุ</li>
-                    <li>id ผู้เล่น = 1,000,000 + <code class="font-mono text-xs">INCR player:seq</code> (ไม่ชนกับ id ของ admin) JWT เก็บ id + ชื่อ ทุก service ใช้จาก token โดยไม่ต้องอ่าน DB</li>
-                    <li>DB: <code class="font-mono text-xs">damage_logs</code> / <code class="font-mono text-xs">quiz_attempts</code> / <code class="font-mono text-xs">cheat_flags</code> เพิ่มคอลัมน์ <code class="font-mono text-xs">player_name</code> และเอา FK ไปที่ <code class="font-mono text-xs">employees</code> ออก สรุปผลอ่านชื่อจาก log (ตัดสรุปตามแผนกออก) migration อยู่ใน <code class="font-mono text-xs">db/schema.sql</code> (รันซ้ำได้ เติมชื่อให้ log เก่าก่อน ไม่ลบ log)</li>
-                    <li><code class="font-mono text-xs">/api/auth/login</code> ใช้ได้เฉพาะ admin (รหัส + รหัสผ่าน) token ผู้เล่นเก็บใน <code class="font-mono text-xs">sessionStorage</code>: รีเฟรชกลางเกมเล่นต่อได้ ปิดแท็บแล้วเปิดใหม่กลับมาที่หน้ากรอกชื่อ (เติมชื่อล่าสุดไว้ให้ ต้องกดเข้าเอง) มีปุ่ม "เปลี่ยนชื่อ" ในหน้ารอและหน้าจบ</li>
-                </ul>
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.9 สมดุลเกม (ตั้งค่า 19 ธ.ค. ก่อนซ้อมจริง)</h3>
-                <p class="text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">ฐานการคำนวณ: คนแตะ ~5 ครั้ง/วินาที × <code class="font-mono text-xs">TAP_DAMAGE=10</code> ≈ <strong>50 ดาเมจ/วินาที/คน</strong> แต่ไม่ได้แตะตลอดเวลา (คิดเฉลี่ย ~40%) ค่าทั้งหมดปรับได้ใน <code class="font-mono text-xs">.env</code> และหน้า Admin <strong>ต้องปรับอีกครั้งหลังซ้อมจริง</strong></p>
-                <ul class="list-disc pl-6 space-y-1.5 text-slate-600 dark:text-slate-300 mb-6">
-                    <li><strong>HP บอส ≈ 1,000 × จำนวนคนที่คาดว่าจะเล่น × จำนวนนาที</strong> เช่น 150 คน 10 นาที ≈ 1,500,000 (ตั้งให้ Deadline Dragon แล้ว เดิม 200,000 ซึ่ง 150 คนตีตายในไม่ถึงนาที) ถ้าคนเล่นน้อยกว่าที่คาด ให้ลด HP ก่อนเริ่ม</li>
-                    <li>ข้อจำกัดเครื่อง: VM 2 vCPU รับดาเมจรวมได้ราว 3,000–5,000 ต่อวินาที (วัดจาก load test 300 คน) จึงไม่ควรตั้ง HP เกิน ~2,000,000 ต่อ 10 นาที จนกว่าจะเพิ่ม vCPU</li>
-                    <li>Critical 1,000 ≈ แตะ 20 วินาที, Ultimate 5,000 ≈ แตะ 100 วินาที (ตอบควิซต้องคุ้มกว่าแตะเฉย ๆ ในเวลาเดียวกัน รวม cooldown ควิซ 15 วินาที)</li>
-                    <li>Overdrive ×3 นาน 10 วินาที ได้เพิ่ม ~1,000 ใกล้เคียง Critical</li>
-                    <li>Rally แรงตามจำนวนคน (150 คน × 50 × 8 วินาที ≈ +60,000 ต่อครั้ง ≈ 4% ของ HP) จึงลดเหลือ 8 วินาที และ cooldown 60 วินาที</li>
-                    <li><code class="font-mono text-xs">TAP_SEND_EVERY_MS=1000</code> (ลดโหลด Server) และ <code class="font-mono text-xs">MAX_TAPS_PER_SEC=12</code> คงเดิม</li>
-                </ul>
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-8 mb-3">5.10 เรียกบอสออกมาสู้โดยไม่ต้องสแกนป้าย</h3>
-                <p class="text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">ปุ่มหลักในหน้า <code class="font-mono text-xs">/play</code> เปลี่ยนจาก "สแกนป้ายเพื่อสู้" เป็น <strong>"⚔️ เรียกบอสออกมาสู้"</strong>: เปิดกล้องหลังเป็นฉากหลัง แล้วบอสโผล่กลางจอทันที ไม่ต้องมีป้าย trigger (ทดสอบบนมือถือจริงแล้วใช้ได้)</p>
-                <ul class="list-disc pl-6 space-y-1.5 text-slate-600 dark:text-slate-300 mb-6">
-                    <li><code class="font-mono text-xs">BossStage</code> มี 3 โหมด: <code class="font-mono text-xs">camera</code> (ค่าเริ่มต้น: <code class="font-mono text-xs">getUserMedia</code> กล้องหลัง → <code class="font-mono text-xs">&lt;video&gt;</code> เต็มจอ + canvas three.js โปร่งใสทับ) / <code class="font-mono text-xs">ar</code> (MindAR สแกนป้าย บอสยืนบนป้าย) / <code class="font-mono text-xs">plain</code> (ไม่ใช้กล้อง)</li>
-                    <li>โหมด camera บอสลอยกลางจอ ไม่ยึดกับพื้นหรือป้าย หันมือถือแล้วบอสตามไปด้วย แต่เล่นได้ทุกที่และไม่ต้องรอจับป้าย</li>
-                    <li>ยังมี "เล่นแบบไม่ใช้กล้อง" และลิงก์เล็ก "มีป้ายบอส? สแกนป้ายแบบ AR" (MindAR เดิม เผื่อทำป้ายจริงทีหลัง) ถ้าไม่อนุญาตกล้องจะขึ้นข้อความให้อนุญาตหรือเลือกเล่นแบบไม่ใช้กล้อง</li>
-                    <li>ไม่ต้องแก้ CSP / Permissions-Policy (อนุญาตกล้องเฉพาะ self อยู่แล้ว) และไม่ต้องแก้ฝั่ง Server</li>
-                    <li>จอทีวีแสดง <strong>QR code</strong> ไปที่ <code class="font-mono text-xs">/play</code> (หน้ารอเป็น QR ใหญ่กลางจอ ระหว่างต่อสู้อยู่มุมขวาล่าง) สร้างจาก <code class="font-mono text-xs">location.origin</code> จึงไม่ฝังโดเมนในโค้ด วาดเป็น SVG ด้วย <code class="font-mono text-xs">qrcode-generator</code> (MIT, ไม่มี dependency)</li>
+                <h3 class="sub-h">9.3 ยืนยันเพิ่ม (21 ธ.ค.)</h3>
+                <ul class="ul">
+                    <li>✅ <strong>สมดุลสองปุ่ม (1.2.1):</strong> วิ่ง 0.3 ม. / กระโดด 0.4 ม. / กระโดดไม่เกิน 3 ครั้งต่อวินาที</li>
+                    <li>✅ <strong>ชื่อใน DB:</strong> คง <code class="c">power</code> และ <code class="c">water/empty/beer</code> (ไม่ใช้ overdrive/item) และคง <code class="c">raid:current</code> เป็น JSON</li>
+                    <li>✅ <strong>"ขวด ×2 ความเร็ว":</strong> ขวดเลื่อนเร็วกว่าฉากหลัง 2 เท่าตลอดรอบ (ยืนยันแล้ว) ถ้าหมายถึงช่วงท้ายเกมขวดมาเร็วขึ้น 2 เท่า ทำได้ในตารางขวด (ลด <code class="c">BOTTLE_TRAVEL_MS</code>/<code class="c">BOTTLE_GAP_MS</code> ช่วง 30 วินาทีสุดท้าย) โดยไม่แก้โครงสร้าง</li>
                 </ul>
             </section>
 
-            <!-- Footer -->
             <footer class="pt-6 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
-                <p>เอกสารพิมพ์เขียวทางเทคนิค • AR Monster Raid: ตีบอสกลางออฟฟิศ (Ubuntu 24.04 LTS + Nginx + PM2 Edition) • Stack: React + TypeScript, Node.js, PostgreSQL, Redis, Nginx, PM2, Cloudflare Tunnel</p>
+                <p>เอกสารพิมพ์เขียวทางเทคนิค • AR Monster Run: แข่งวิ่งกลางออฟฟิศ v2.0 (21 ธ.ค. 2026) • React + TypeScript, Node.js, PostgreSQL, Redis, Nginx, PM2, Cloudflare Tunnel</p>
             </footer>
         </main>
     </div>
 
-    <!-- JavaScript for Theme Toggle, Copy Buttons, Mobile Menu & Active TOC -->
     <script>
-        // 1. Dark / Light Mode Toggle
         const htmlEl = document.documentElement;
-        const themeToggle = document.getElementById('theme-toggle');
-        const themeToggleMobile = document.getElementById('theme-toggle-mobile');
-
-        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            htmlEl.classList.add('dark');
-        } else {
-            htmlEl.classList.remove('dark');
-        }
-
+        try {
+            if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) htmlEl.classList.add('dark');
+        } catch (e) {}
         function toggleTheme() {
             htmlEl.classList.toggle('dark');
-            localStorage.setItem('theme', htmlEl.classList.contains('dark') ? 'dark' : 'light');
+            try { localStorage.setItem('theme', htmlEl.classList.contains('dark') ? 'dark' : 'light'); } catch (e) {}
         }
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+        document.getElementById('theme-toggle-mobile').addEventListener('click', toggleTheme);
 
-        themeToggle.addEventListener('click', toggleTheme);
-        themeToggleMobile.addEventListener('click', toggleTheme);
-
-        // 2. Copy Code Function (using execCommand for iFrame compatibility)
         function copyCode(button) {
-            const codeBlock = button.closest('div.relative').querySelector('pre code');
-            const textToCopy = codeBlock.innerText;
-
+            const codeBlock = button.closest('div.code-wrap').querySelector('pre code');
             const textarea = document.createElement('textarea');
-            textarea.value = textToCopy;
+            textarea.value = codeBlock.innerText;
             textarea.style.position = 'fixed';
             textarea.style.opacity = '0';
             document.body.appendChild(textarea);
             textarea.select();
-
             try {
                 document.execCommand('copy');
                 const span = button.querySelector('span');
-                const originalText = span.textContent;
+                const original = span.textContent;
                 span.textContent = 'คัดลอกแล้ว!';
-                button.classList.add('bg-emerald-600', 'hover:bg-emerald-600', 'text-white');
-                button.classList.remove('bg-slate-700', 'hover:bg-slate-600');
-
-                setTimeout(() => {
-                    span.textContent = originalText;
-                    button.classList.remove('bg-emerald-600', 'hover:bg-emerald-600', 'text-white');
-                    button.classList.add('bg-slate-700', 'hover:bg-slate-600');
-                }, 1800);
-            } catch (err) {
-                console.error('Copy failed:', err);
-            } finally {
-                document.body.removeChild(textarea);
-            }
+                setTimeout(() => { span.textContent = original; }, 1800);
+            } catch (err) { console.error('Copy failed:', err); }
+            finally { document.body.removeChild(textarea); }
         }
 
-        // 3. Mobile Sidebar Drawer
         const sidebar = document.getElementById('sidebar');
-        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-        const closeMobileMenu = document.getElementById('close-mobile-menu');
-        const mobileOverlay = document.getElementById('mobile-overlay');
+        const overlay = document.getElementById('mobile-overlay');
+        const openSidebar = () => { sidebar.classList.remove('-translate-x-full'); overlay.classList.remove('hidden'); };
+        const closeSidebar = () => { sidebar.classList.add('-translate-x-full'); overlay.classList.add('hidden'); };
+        document.getElementById('mobile-menu-btn').addEventListener('click', openSidebar);
+        document.getElementById('close-mobile-menu').addEventListener('click', closeSidebar);
+        overlay.addEventListener('click', closeSidebar);
+        document.querySelectorAll('.toc-link, .toc-sub').forEach(l => l.addEventListener('click', () => { if (window.innerWidth < 1024) closeSidebar(); }));
 
-        function openSidebar() {
-            sidebar.classList.remove('-translate-x-full');
-            mobileOverlay.classList.remove('hidden');
-        }
-        function closeSidebar() {
-            sidebar.classList.add('-translate-x-full');
-            mobileOverlay.classList.add('hidden');
-        }
-
-        mobileMenuBtn.addEventListener('click', openSidebar);
-        closeMobileMenu.addEventListener('click', closeSidebar);
-        mobileOverlay.addEventListener('click', closeSidebar);
-
-        document.querySelectorAll('.toc-link').forEach(link => {
-            link.addEventListener('click', () => {
-                if (window.innerWidth < 1024) closeSidebar();
-            });
-        });
-
-        // 4. Active TOC Highlight on Scroll
-        const sections = document.querySelectorAll('section[id], article[id], div[id="folder-structure"]');
-        const tocLinks = document.querySelectorAll('.toc-link');
-
-        const observerOptions = {
-            root: null,
-            rootMargin: '-15% 0px -75% 0px',
-            threshold: 0
-        };
-
+        const tocLinks = document.querySelectorAll('.toc-link, .toc-sub');
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const id = entry.target.getAttribute('id');
-                    tocLinks.forEach(link => {
-                        link.classList.remove('active');
-                        if (link.getAttribute('href') === `#${id}`) {
-                            link.classList.add('active');
-                        }
-                    });
-                }
+                if (!entry.isIntersecting) return;
+                const id = entry.target.getAttribute('id');
+                tocLinks.forEach(link => link.classList.toggle('active', link.getAttribute('href') === `#${id}`));
             });
-        }, observerOptions);
-
-        sections.forEach(section => observer.observe(section));
+        }, { root: null, rootMargin: '-15% 0px -75% 0px', threshold: 0 });
+        document.querySelectorAll('section[id], h3[id]').forEach(s => observer.observe(s));
     </script>
 </body>
 </html>

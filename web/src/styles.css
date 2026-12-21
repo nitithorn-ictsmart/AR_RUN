@@ -122,7 +122,7 @@ textarea { min-height: 4em; resize: vertical; }
 .tv-hp .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff1744, #ff7a1a, #ffcc33); transition: width .3s ease-out; box-shadow: 0 0 30px #ff1744; }
 .tv-hp .label { position: relative; text-align: center; line-height: 9vh; font-size: 4vh; font-weight: 900; text-shadow: 0 2px 6px #000; }
 .tv-hp.shake { animation: shake .2s; }
-.tv-main { flex: 1; display: grid; grid-template-columns: 1.4fr 1fr; gap: 3vw; min-height: 0; }
+.tv-main { flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: 3vw; min-height: 0; }
 .tv-top, .tv-side { background: #0006; border-radius: 2vh; padding: 2.5vh 2vw; min-height: 0; }
 .tv-top h2 { font-size: 4vh; }
 .tv-top ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1vh; }
@@ -199,3 +199,79 @@ hr { border: 0; border-top: 1px solid #ffffff15; margin: 1em 0; }
 .tv-joinbox { display: flex; align-items: center; gap: 1.5vw; margin-top: auto; }
 .tv-joinbox .tv-qr { width: 22vh; height: 22vh; }
 .tv-joinbox .tv-join { font-size: 2.6vh; line-height: 1.4; }
+
+/* ---------- เกมแข่งวิ่ง (มือถือ) ---------- */
+.play.run { background: radial-gradient(ellipse at 50% 20%, #17345c, var(--bg) 70%); }
+.play.run .stage { touch-action: none; }
+.progress { position: relative; height: 22px; background: #000a; border-radius: 11px; overflow: hidden; border: 1px solid #fff2; }
+.progress .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #3ddc97, #35e0ff); transition: width .15s linear; }
+.progress span { position: relative; display: block; text-align: center; font-size: 12px; line-height: 22px; font-weight: 700; text-shadow: 0 1px 2px #000; font-variant-numeric: tabular-nums; }
+.power { display: inline-flex; align-items: center; gap: 3px; }
+.power i { width: 12px; height: 16px; border-radius: 3px; background: #ffffff22; border: 1px solid #ffffff33; }
+.power i.on { background: linear-gradient(#7df3ff, #1f9bd6); box-shadow: 0 0 6px #35e0ff; }
+.power b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.buff.power { background: #8a6d00; box-shadow: 0 0 10px var(--ult); }
+.bottle-hint { position: absolute; z-index: 4; left: 50%; top: 28%; transform: translateX(-50%); pointer-events: none; background: #0008; padding: .3em .8em; border-radius: 999px; font-size: .8em; opacity: .8; white-space: nowrap; }
+.controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr .9fr 1fr; gap: .6em; align-items: end;
+  padding: .8em .8em calc(env(safe-area-inset-bottom) + .8em); background: linear-gradient(transparent, #000c); }
+.pad { height: min(3.4em, 18vh); border-radius: 1.2em; font-size: 2.2em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1em;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .05s; }
+.pad small { font-size: .4em; font-weight: 800; }
+.pad.runbtn { background: linear-gradient(160deg, #3ddc97, #14895a); box-shadow: 0 6px 0 #0b5a3a; }
+.pad.jump { background: linear-gradient(160deg, #35e0ff, #1f6feb); box-shadow: 0 6px 0 #123f8c; }
+.pad.hit { transform: translateY(4px) scale(.97); box-shadow: none; }
+.skill-btn.power { min-height: 5em; }
+.skill-btn.ready.power { background: linear-gradient(135deg, #fff066, #ffb800); color: #2a1a00; box-shadow: 0 0 24px var(--ult); animation: pulse .8s infinite; }
+.floater.good { color: #7df3ff; text-shadow: 0 0 10px #35e0ff, 0 2px 4px #000; }
+.floater.bad { color: #ff8a8a; text-shadow: 0 0 10px #ff4d6d, 0 2px 4px #000; }
+.floater.miss { color: #ccc; font-size: 1em; }
+.floater.skill { color: var(--ult); text-shadow: 0 0 20px #ff0, 0 2px 4px #000; }
+.finish-banner { position: absolute; z-index: 6; left: 50%; top: 30%; transform: translateX(-50%); background: #000c; border: 2px solid var(--gold); padding: .8em 1.2em; border-radius: 1em; text-align: center; font-size: 1.1em; width: max-content; max-width: 90vw; }
+.finish-banner b { color: var(--gold); font-size: 1.4em; }
+.howto { text-align: left; margin: .2em 0 .5em; padding-left: 1.2em; font-size: .9em; line-height: 1.6; }
+.podium { list-style: none; padding: 0; margin: .5em 0; display: grid; gap: .4em; }
+.podium li { display: grid; grid-template-columns: 2em 1fr auto; gap: .6em; align-items: center; padding: .4em .7em; border-radius: .6em; background: #ffffff10; font-variant-numeric: tabular-nums; }
+.podium li .name { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.podium li.r1 { background: linear-gradient(90deg, #ffcc3355, transparent); }
+.podium li.r2 { background: linear-gradient(90deg, #c0c0c044, transparent); }
+.podium li.r3 { background: linear-gradient(90deg, #cd7f3244, transparent); }
+.podium li.me { outline: 2px solid var(--ok); }
+.badge.finished { background: #1f7a4d; }
+.badge.stopped { background: #555; }
+
+/* ---------- เกมแข่งวิ่ง (ทีวี) ---------- */
+.tv-head h1 small { font-size: .5em; }
+.tv-lanes { display: flex; flex-direction: column; gap: 1.2vh; overflow: hidden; }
+.lane { display: grid; grid-template-columns: 5vh 14vw 1fr 9vw; gap: 1.2vw; align-items: center; font-size: 3vh; }
+.lane .rank { text-align: center; font-weight: 900; }
+.lane .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.lane .dist { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; color: var(--gold); }
+.lane-track { position: relative; height: 4.6vh; border-radius: 2.3vh; background: repeating-linear-gradient(90deg, #b5482f 0 10%, #a33f29 10% 20%); border: 2px solid #ffffff22; overflow: visible; }
+.lane-track::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 1vh; background: repeating-linear-gradient(#fff 0 .8vh, #111 .8vh 1.6vh); }
+.lane-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2.3vh; background: #3ddc9755; transition: width .3s linear; }
+.lane-runner { position: absolute; top: 50%; transform: translate(-60%, -50%) scaleX(-1); font-size: 4vh; transition: left .3s linear; }
+.lane.done .lane-runner { transform: translate(-60%, -50%); }
+.lane.done .lane-fill { background: #ffcc3366; }
+.lane.r1 .name { color: var(--gold); }
+.tv-stats { display: flex; gap: 3vw; }
+.tv-stat { flex-direction: column; gap: 0; }
+.tv-stat b small { font-size: .5em; color: var(--muted); }
+.spread { display: grid; grid-template-columns: repeat(10, 1fr); gap: .5vw; height: 12vh; align-items: end; }
+.spread-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.spread-col div { width: 100%; min-height: 2px; background: linear-gradient(#35e0ff, #1f6feb); border-radius: .5vh .5vh 0 0; transition: height .3s; }
+.spread-col small { font-size: 1.6vh; color: var(--muted); height: 2vh; }
+.spread-axis { display: flex; justify-content: space-between; font-size: 1.8vh; color: var(--muted); margin-top: -1vh; }
+.ev.top { background: #ffcc3344; font-weight: 800; }
+.ev.finish { background: #3ddc9722; }
+.ev.power { background: #ffd40026; }
+.tv-podium { width: min(70vw, 900px); font-size: 5vh; }
+.tv-podium li { padding: 1.5vh 2vw; grid-template-columns: 8vh 1fr auto; }
+.minimap { position: relative; height: 10px; margin-top: .35em; border-radius: 5px; background: #ffffff1a; }
+.minimap i, .minimap b { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); }
+.minimap i { background: #ffffff88; }
+.minimap i.r1 { background: var(--gold); }
+.minimap b { width: 14px; height: 14px; background: var(--ok); border: 2px solid #fff; z-index: 1; }
+.minimap span { position: absolute; right: -2px; top: 50%; transform: translateY(-50%); font-size: 11px; }
+.lane .name small.pw { display: block; font-size: .55em; color: #35e0ff; letter-spacing: -.05em; font-weight: 400; }
+.lane .name small.pw.x2 { color: var(--ult); font-weight: 800; }
+.tv-winner { text-align: center; font-size: 3.6vh; padding: 1vh 2vw; border-radius: 2vh; background: linear-gradient(90deg, #8a6d00, #ffcc33, #8a6d00); color: #1a1200; animation: pulse 1.4s infinite; }
