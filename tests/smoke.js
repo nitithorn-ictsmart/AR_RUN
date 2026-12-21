@@ -16,14 +16,22 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 let fails = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) fails++; };
 
+let rateLimited = 0;
 async function call(svc, path, { method = 'GET', token, body } = {}) {
-  const res = await fetch(url(svc, P[svc], path), {
-    method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  return { status: res.status, body: text ? JSON.parse(text) : null };
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url(svc, P[svc], path), {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    // ผ่านโดเมนจริง Nginx จำกัด /api/attack ต่อ token (3 ครั้ง/วินาที) smoke ยิงถี่กว่าผู้เล่นจริง จึงรอแล้วลองใหม่
+    // (429 จาก Nginx ไม่ถึง Server: nonce ยังไม่ถูกใช้ ส่งซ้ำได้)
+    if (res.status === 429 && attempt < 20) { rateLimited++; await sleep(400); continue; }
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { json = { error: `non_json_${res.status}` }; }
+    return { status: res.status, body: json };
+  }
 }
 
 async function main() {
@@ -302,6 +310,7 @@ async function main() {
     'สรุปผลรอบ 3 เรียงตามเวลาถึงเส้นชัย');
   ws3.close();
 
+  if (rateLimited) console.log(`(ผ่าน Nginx: รอ rate limit 429 ไป ${rateLimited} ครั้ง)`);
   console.log(fails ? `\n${fails} รายการไม่ผ่าน` : '\nผ่านทั้งหมด');
   process.exit(fails ? 1 : 0);
 }
