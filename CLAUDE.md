@@ -124,4 +124,4 @@ tests/load/raid-load.js  N คนวิ่ง + แตะขวด + bot, ตร
 - [x] **R4 ทดสอบบน dev**: load test เขียนใหม่ (40 คน: ระยะตรง 3 แหล่ง, bot ถูกจำกัด ≤ 10 ครั้ง/วินาที, ไม่มี 5xx) ⏳ ยังต้อง: load 300 คนบน VM (Redis จริง), มือถือ iOS/Android จริง, ฟังเสียง
 - [ ] **R5 Deploy** (รอผู้ใช้สั่ง): `infra/deploy.sh` ยังล็อก `exit 1` ขั้นตอน: ผู้ดูแลรัน `db/create-run-db.sql` + pg_hba → ผู้ใช้รัน `sudo bash infra/setup-ar-run.sh` บน VM → สร้าง `/opt/ar-run/.env` → เพิ่ม hostname ที่ tunnel บน .100 → ปลดล็อก deploy.sh → smoke ผ่านโดเมนจริง → ล้างข้อมูลทดสอบ
 - ⏳ งานเนื้อหา: แก้ควิซให้เป็นเรื่องของบริษัทจริง, ปรับค่าสมดุลหลังซ้อม 50–100 คน
-- Git: **ยังไม่ commit** รอผู้ใช้ส่งลิงก์ GitHub repo ใหม่ (ห้าม push ไป repo ของเกมเดิม)
+- Git: `origin` = https://github.com/nitithorn-ictsmart/AR_RUN.git (branch main) | remote `old-raid` = repo ของเกมเดิม **ห้าม push ไป old-raid**
