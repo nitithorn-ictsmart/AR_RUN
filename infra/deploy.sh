@@ -6,10 +6,6 @@
 # ไม่แตะของเกมเดิม (/opt/ar-raid, user arraid, :8080) และระบบอื่นบน VM
 set -euo pipefail
 
-# 🔒 ล็อกไว้จนกว่าผู้ใช้สั่งขึ้นระบบจริง (R5): ลบ 2 บรรทัดนี้เมื่อพร้อม
-echo "ยกเลิก: deploy ถูกล็อกไว้จนกว่าจะเริ่ม R5 (ดู Blueprint ข้อ 9.1) ลบบล็อกนี้ใน infra/deploy.sh เมื่อพร้อม" >&2
-exit 1
-
 TARGET="${1:?ใช้: bash infra/deploy.sh <ssh-host> [--setup]}"
 APP_USER="${APP_USER:-arrun}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

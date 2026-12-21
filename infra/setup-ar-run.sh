@@ -40,7 +40,8 @@ echo "== 4. Nginx :$PORT (site ar-run)"
 install -m 644 nginx/ar-run /etc/nginx/sites-available/ar-run
 sed -i "s/set_real_ip_from [0-9.]*;/set_real_ip_from $TUNNEL_HOST;/" /etc/nginx/sites-available/ar-run
 ln -sf /etc/nginx/sites-available/ar-run /etc/nginx/sites-enabled/ar-run
-nginx -t
+# ถ้า config ชนกับ site อื่น: ถอด symlink ออก ไม่ให้ค้างจน reload ของระบบอื่นพังตาม
+nginx -t || { rm -f /etc/nginx/sites-enabled/ar-run; echo "nginx -t ไม่ผ่าน ถอด ar-run ออกแล้ว (site อื่นไม่ถูกแตะ)"; exit 1; }
 systemctl reload nginx
 
 echo "== 5. UFW: เปิด $PORT เฉพาะจาก $TUNNEL_HOST (ไม่แตะกฎอื่น)"

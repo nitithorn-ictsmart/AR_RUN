@@ -44,7 +44,8 @@
 `assertConfig()` ไม่ยอม start ถ้า `DB_NAME=raid_db` หรือไม่มี `REDIS_PREFIX`
 
 ### VM `toshiba-vm` (admin@192.168.100.88, Ubuntu 26.04, 2 vCPU / 3.3 GB) ใช้ร่วมกับระบบอื่น
-- ห้ามแก้/ปิด: bookshop (:3000), todo-list (:3001), Nginx :80/:8081, PostgreSQL ของเครื่อง :5432, และ **ทุกอย่างของเกมเดิม** (`arraid`, :8080, 3011–3015)
+- ห้ามแก้/ปิด (สำรวจ 21 ธ.ค.): PM2 ของ admin = todo-list (:3000) + bookshop (:3001) / PM2 ของ `arraid` = เกมเดิม (3011–3015, Nginx :8080) / Nginx :80, :8081 / PostgreSQL 18 ของเครื่อง :5432 / Redis :6379 (เกมเดิมใช้ key ไม่มี prefix) / **scan-notifier-v5** (`node server/build/server.cjs` ของ admin, cron เฝ้าทุกนาที + backup 02:00, ต่อ PG `toshiba_cloud_db` ที่ .99:5433, Telegram, Gmail SMTP, ตั้ง `PORT=8080` สำหรับ webhook)
+- ⚠️ พอร์ต 8080 ชนกันอยู่แล้วก่อน Run (ไม่ใช่ของเรา): Nginx ของเกมเดิมถือ 8080 อยู่ webhook ของ scan-notifier จึงเปิดพอร์ตไม่ได้ (21 ธ.ค. หลังรีบูต) Run ใช้ 8082 ไม่เกี่ยว ห้ามแก้เองโดยไม่ถามผู้ใช้
 - **ห้ามติดตั้ง cloudflared บน VM** (tunnel `ubuntu-server` รันบน .100 ใช้ร่วมกับ bingo/consent/ar-raid) ต้องเพิ่ม public hostname `ar-run…` → `http://192.168.100.88:8082` ที่ tunnel นั้น
 - sudo ต้องใส่รหัส → ผู้ใช้รัน `infra/setup-ar-run.sh` เอง (ไม่ติดตั้งแพ็กเกจ ใช้ node/pm2/nginx/redis/pg_dump ที่มีแล้ว, UFW เปิด 8082 เฉพาะจาก .100)
 - Redis ตัวเดียวกับเกมเดิม (แยกด้วย prefix) PostgreSQL ใช้ตัวที่ .99:5433 (PG 17.6) ต้องเพิ่ม `pg_hba.conf` สำหรับ `ar_run`/`run_app`
@@ -122,6 +123,6 @@ tests/load/raid-load.js  N คนวิ่ง + แตะขวด + bot, ตร
 - [x] **R2 มือถือ** (`/play`): เข้าด้วยชื่อ → ล็อบบี้ → โหมดกล้อง/ไม่ใช้กล้อง, ปุ่มวิ่ง/กระโดด, แตะขวด, ควิซ → ×2, minimap, โพเดียม
 - [x] **R3 จอทีวี + Admin**: ลู่ Top 10 พร้อม Power/×2, กระจายระยะ, QR, โพเดียม | Admin: สนาม (รวมความถี่ขวด), ควิซ, ควบคุมรอบ, สรุปผล + รายการต้องสงสัย + CSV → E2E headless Chrome ผ่าน ไม่มี console error
 - [x] **R4 ทดสอบบน dev**: load test เขียนใหม่ (40 คน: ระยะตรง 3 แหล่ง, bot ถูกจำกัด ≤ 10 ครั้ง/วินาที, ไม่มี 5xx) ⏳ ยังต้อง: load 300 คนบน VM (Redis จริง), มือถือ iOS/Android จริง, ฟังเสียง
-- [ ] **R5 Deploy** (รอผู้ใช้สั่ง): `infra/deploy.sh` ยังล็อก `exit 1` ขั้นตอน: ผู้ดูแลรัน `db/create-run-db.sql` + pg_hba → ผู้ใช้รัน `sudo bash infra/setup-ar-run.sh` บน VM → สร้าง `/opt/ar-run/.env` → เพิ่ม hostname ที่ tunnel บน .100 → ปลดล็อก deploy.sh → smoke ผ่านโดเมนจริง → ล้างข้อมูลทดสอบ
+- [~] **R5 Deploy** (21 ธ.ค.): ✅ DB user `run_app` (SELECT/INSERT/UPDATE, pg_hba ของ .99 รับทุก host แบบ scram อยู่แล้ว) ✅ admin production `RUNADMIN` (รหัสอยู่ใน `/opt/ar-run/.env` อ่านด้วย `ssh toshiba-vm sudo -n -u arrun cat /opt/ar-run/.env`) ✅ ผู้ใช้รัน `setup-ar-run.sh` แล้ว (user arrun, Nginx :8082, UFW 8082 เฉพาะ .100, cron 02:20, `pm2-arrun.service`) ✅ deploy แล้ว 6 process online, health 200 ✅ **smoke ผ่านทั้งหมดบน VM กับ Redis จริง** (Lua ผ่าน EVALSHA + attack 2 instance) ✅ load 100 คน 20 วินาทีบน VM: 112 req/s, p50 22 ms, p95 650 ms, ระยะตรง 3 แหล่ง, bot ≈ 9.1/วินาที, ไม่มี 5xx ✅ key เกมเดิมใน Redis ไม่ถูกแตะ, ระบบอื่นตอบ 200 ⏳ รอผู้ใช้เพิ่ม hostname `ar-run.ictsmart.co.th` → `http://192.168.100.88:8082` ที่ tunnel `ubuntu-server` (.100) → smoke ผ่านโดเมนจริง → ล้างข้อมูลทดสอบ (`db:reset-game -- --yes --fake-employees` ด้วย postgres จากเครื่อง dev + ลบ ADMIN001 + ล้าง Redis `run:*`) ⏳ load 300 คนควรยิงจากเครื่องอื่นตอนที่ระบบอื่นบน VM ไม่ใช้งาน
 - ⏳ งานเนื้อหา: แก้ควิซให้เป็นเรื่องของบริษัทจริง, ปรับค่าสมดุลหลังซ้อม 50–100 คน
 - Git: `origin` = https://github.com/nitithorn-ictsmart/AR_RUN.git (branch main) | remote `old-raid` = repo ของเกมเดิม **ห้าม push ไป old-raid**
