@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const dotenv = require('dotenv');
 
-// โหลด .env ของ service ก่อน แล้วค่อยหาที่ root ของ repo/โปรเจกต์ (/opt/ar-raid/.env)
+// โหลด .env ของ service ก่อน แล้วค่อยหาที่ root ของ repo/โปรเจกต์ (/opt/ar-run/.env)
 for (const p of [path.join(process.cwd(), '.env'), path.resolve(__dirname, '../../../.env')]) {
   if (fs.existsSync(p)) dotenv.config({ path: p, quiet: true });
 }

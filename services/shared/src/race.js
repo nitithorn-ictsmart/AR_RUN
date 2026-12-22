@@ -54,10 +54,6 @@ async function bottleWindow(raidId, nowRaceMs) {
   return rows.map((r) => parseBottle(r.member, r.score));
 }
 
-const clampPower = (p) => Math.min(G.powerMax, Math.max(0, p));
-// ตัวคูณความเร็วจาก Power Level (ไม่มีทางติดลบหรือเป็น 0 เพื่อให้คนที่ Power 0 ยังวิ่งได้)
-const powerMult = (level) => Math.max(0.1, 1 + (level - G.powerStart) * G.powerStep);
-
 // อันดับรวม: คนที่ถึงเส้นชัยแล้วเรียงตามเวลา ตามด้วยคนที่ยังวิ่งเรียงตามระยะ
 async function standings(raidId, n) {
   const store = getStore();
@@ -80,4 +76,4 @@ async function standings(raidId, n) {
   ].map((x, i) => ({ rank: i + 1, ...x, name: names[i] || `#${x.id}`, avatar: normalizeAvatar(avatars[i]) }));
 }
 
-module.exports = { BOTTLE_TYPES, BOTTLE_EFFECT, raceMs, generateBottles, saveBottles, parseBottle, bottleWindow, clampPower, powerMult, standings };
+module.exports = { BOTTLE_EFFECT, raceMs, generateBottles, saveBottles, parseBottle, bottleWindow, standings };

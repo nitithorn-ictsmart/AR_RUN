@@ -1,6 +1,5 @@
 // สกิลฝั่งเว็บ (ต้องตรงกับ services/shared/src/skills.js): เกมแข่งวิ่งมีสกิลเดียวคือ Power x2
 export type Skill = 'power';
-export const SKILLS: Skill[] = ['power'];
 export const SKILL_LABEL: Record<Skill, string> = { power: 'Power ×2 ⚡' };
 export const SKILL_HINT: Record<Skill, string> = { power: 'วิ่งเร็วขึ้นเท่าตัวชั่วคราว' };
 
