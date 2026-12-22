@@ -1,5 +1,6 @@
 import { api, ApiError } from './api';
 import type { BottleType } from './bottles';
+import { asShape, type TrackShape } from './ar/curves';
 
 export interface Bottle { id: number; type: BottleType; t: number } // t = เวลาแข่ง (ms) ที่ขวดถึงตัวนักวิ่ง
 export interface RunRules {
@@ -15,7 +16,7 @@ export interface ObstacleHit { id: number; type: ObstacleType; cm: number; lostC
 export interface NearbyRunner { id: number; distanceCm: number; avatar: string; name: string; lane: number }
 export interface RunState { distanceCm: number; power: number; buffUntil: number; finished: boolean; finishMs: number | null; rank: number | null }
 interface SessionRes {
-  nonce: string; trackName: string; trackM: number; durationMs: number; serverNow: number; raceMs: number;
+  nonce: string; trackName: string; trackM: number; shape?: string; durationMs: number; serverNow: number; raceMs: number;
   rules: RunRules; state: RunState; bottles: Bottle[]; lane: number; obstacles: Obstacle[];
 }
 interface ItemResult { id: number; ok: boolean; type?: BottleType; delta?: number; reason?: string }
@@ -43,6 +44,7 @@ const AUTO_MAX_MS = 2000; // Server นับวิ่งอัตโนมั�
 export class RunClient {
   rules!: RunRules;
   trackM = 0;
+  shape: TrackShape = 'straight';
   durationMs = 0;
   state: RunState = { distanceCm: 0, power: 3, buffUntil: 0, finished: false, finishMs: null, rank: null };
   private shownCm = 0; // ระยะที่แสดงจริง (เลื่อนนุ่ม ๆ เข้าหาค่าที่ทำนาย ไม่ดีดกลับทันทีเมื่อ Server แก้ค่า)
@@ -219,6 +221,7 @@ export class RunClient {
     this.nonce = s.nonce;
     this.rules = s.rules;
     this.trackM = s.trackM;
+    this.shape = asShape(s.shape);
     this.durationMs = s.durationMs;
     this.state = s.state;
     this.autoFrom = Date.now();

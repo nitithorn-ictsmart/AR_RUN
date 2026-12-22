@@ -143,6 +143,7 @@ function buildApp() {
       raidId: raid.raidId,
       trackName: raid.name,
       trackM: raid.trackM,
+      shape: raid.shape || 'straight',
       durationMs: raid.durationMs,
       endsAt: raid.endsAt,
       serverNow: now,

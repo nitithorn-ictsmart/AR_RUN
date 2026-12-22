@@ -270,3 +270,4 @@ hr { border: 0; border-top: 1px solid #ffffff15; margin: 1em 0; }
 .minimap b { width: 14px; height: 14px; background: var(--ok); border: 2px solid #fff; z-index: 1; }
 .minimap span { position: absolute; right: -2px; top: 50%; transform: translateY(-50%); font-size: 11px; }
 .tv-winner { text-align: center; font-size: 3.6vh; padding: 1vh 2vw; border-radius: 2vh; background: linear-gradient(90deg, #8a6d00, #ffcc33, #8a6d00); color: #1a1200; animation: pulse 1.4s infinite; }
+.shape-preview { width: 100%; max-height: 14em; background: #0b0d17; border-radius: .6em; padding: .4em; box-sizing: border-box; }

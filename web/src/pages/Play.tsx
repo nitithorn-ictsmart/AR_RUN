@@ -146,7 +146,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         onError: showToast,
       });
       await c.start();
-      stage.current.configure({ raceNow: () => c.raceNow(), travelMs: c.rules.bottleTravelMs, trackM: c.trackM, avatar: user.avatar });
+      stage.current.configure({ raceNow: () => c.raceNow(), travelMs: c.rules.bottleTravelMs, trackM: c.trackM, avatar: user.avatar, shape: c.shape });
       client.current = c;
       setPhase('playing');
       audio.play('ready');

@@ -52,6 +52,7 @@ async function buildSnapshot() {
     trackName: raid.name,
     rewardText: raid.rewardText,
     trackM: raid.trackM,
+    shape: raid.shape || 'straight',
     durationMs: raid.durationMs,
     startedAt: raid.startedAt,
     endsAt: raid.endsAt,

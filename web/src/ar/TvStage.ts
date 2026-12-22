@@ -1,5 +1,6 @@
 import { drawRunner } from '../avatar';
 import { fmtRace, type TopEntry } from '../useRaidStatus';
+import { isCurvy, pathPoints, type TrackShape } from './curves';
 
 // ลู่ Top 10 บนจอทีวีแบบ 3D หลอกตา (Canvas 2D): มองสนามเฉียงจากด้านหน้า ลู่ 10 ลู่เรียงลึกเข้าไป
 // อันดับ 1 อยู่ลู่หน้าสุด (ใหญ่สุด อ่านง่ายสุด) วิ่งจากซ้ายไปเส้นชัยด้านขวา
@@ -20,6 +21,8 @@ export class TvStage {
   private w = 0;
   private h = 0;
   private trackM = 1;
+  private shape: TrackShape = 'straight';
+  private path: { x: number; y: number }[] = [];
   private runners = new Map<number, Runner>();
   private lastFrame = performance.now();
 
@@ -42,7 +45,9 @@ export class TvStage {
   }
 
   /** Top 10 ล่าสุดจาก snapshot (เรียงตามอันดับแล้ว) */
-  setTop(top: TopEntry[], trackM: number) {
+  setTop(top: TopEntry[], trackM: number, shape: TrackShape = 'straight') {
+    if (shape !== this.shape || (trackM || 1) !== this.trackM) this.path = isCurvy(shape) ? pathPoints(shape, trackM || 1) : [];
+    this.shape = shape;
     this.trackM = trackM || 1;
     const seen = new Set<number>();
     top.slice(0, LANES).forEach((e, i) => {
@@ -78,7 +83,8 @@ export class TvStage {
     const { ctx, w, h } = this;
     ctx.clearRect(0, 0, w, h);
     if (!w || !h) return;
-    this.drawGround();
+    const curvy = isCurvy(this.shape) && this.path.length > 1;
+    if (!curvy) this.drawGround();
 
     // ระยะจาก snapshot ขยับทีละชุดทุก ~1 วินาที (มือถือส่งการกดเป็นชุด) → เลื่อนนุ่ม ๆ ไม่กระตุก
     for (const r of this.runners.values()) {
@@ -89,6 +95,7 @@ export class TvStage {
       r.speed += (Math.max(0, Math.min(v, 15)) - r.speed) * Math.min(1, dt * 3);
       r.phase += dt * (3 + r.speed * 3.2);
     }
+    if (curvy) { this.drawMap(); return; }
     // วาดลู่หลังก่อน ลู่หน้าทับ
     const list = [...this.runners.values()].sort((a, b) => b.row - a.row);
     for (const r of list) this.drawLaneFill(r);
@@ -186,10 +193,11 @@ export class TvStage {
   }
 
   /** คอลัมน์ซ้าย: อันดับ ชื่อ Power | คอลัมน์ขวา: ระยะหรือเวลาเข้าเส้นชัย */
-  private drawLabels(r: Runner) {
+  private drawLabels(r: Runner, at?: { y: number; f: number; right: number }) {
     const { ctx, w } = this;
-    const s = this.scaleOf(r.row + 0.5), y = this.yOf(s);
-    const f = this.h * 0.042 * (0.82 + 0.18 * s);
+    const s = this.scaleOf(r.row + 0.5);
+    const y = at?.y ?? this.yOf(s);
+    const f = at?.f ?? this.h * 0.042 * (0.82 + 0.18 * s);
     const rank = r.e.rank;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center'; ctx.font = `900 ${f}px system-ui, sans-serif`; ctx.fillStyle = '#fff';
@@ -201,8 +209,59 @@ export class TvStage {
     ctx.fillStyle = r.e.x2 ? '#ffd400' : '#35e0ff';
     ctx.fillText(`${r.e.x2 ? '⚡×2 ' : ''}${'▮'.repeat(r.e.power)}${'▯'.repeat(Math.max(0, 5 - r.e.power))}`, w * 0.055, y + f * 0.45);
     ctx.textAlign = 'right'; ctx.font = `800 ${f * 0.85}px system-ui, sans-serif`; ctx.fillStyle = '#ffcc33';
-    ctx.fillText(r.e.finishMs != null ? `🏁 ${fmtRace(r.e.finishMs)}` : `${r.e.distanceM.toFixed(1)} ม.`, w * 0.995, y);
+    ctx.fillText(r.e.finishMs != null ? `🏁 ${fmtRace(r.e.finishMs)}` : `${r.e.distanceM.toFixed(1)} ม.`, at?.right ?? w * 0.995, y);
     ctx.textBaseline = 'alphabetic';
+  }
+
+  /** ทางเลี้ยว: ซ้าย = ตารางอันดับ 10 คน, ขวา = แผนที่สนามมองจากด้านบน มีจุดนักวิ่งวิ่งไปตามเส้นทาง (ระยะ/กติกาเหมือนทางตรง) */
+  private drawMap() {
+    const { ctx, w, h, path } = this;
+    const board = [...this.runners.values()].sort((a, b) => a.e.rank - b.e.rank);
+    board.forEach((r, i) => {
+      const y = h * (0.075 + i * 0.087);
+      ctx.fillStyle = i % 2 ? '#ffffff08' : '#ffffff12';
+      ctx.fillRect(0, y - h * 0.04, w * 0.31, h * 0.082);
+      this.drawLabels(r, { y, f: h * 0.04, right: w * 0.3 });
+    });
+    // แผนที่: จัดเส้นทางให้พอดีกรอบโดยคงสัดส่วน
+    const box = { x: w * 0.34, y: h * 0.07, w: w * 0.62, h: h * 0.86 };
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of path) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    const k = Math.min(box.w / Math.max(1, x1 - x0), box.h / Math.max(1, y1 - y0));
+    const ox = box.x + (box.w - (x1 - x0) * k) / 2 - x0 * k, oy = box.y + (box.h - (y1 - y0) * k) / 2 - y0 * k;
+    const at = (p: number) => {
+      const f = Math.max(0, Math.min(1, p)) * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), t = f - i;
+      return { x: ox + (path[i].x + (path[i + 1].x - path[i].x) * t) * k, y: oy + (path[i].y + (path[i + 1].y - path[i].y) * t) * k };
+    };
+    const stroke = (width: number, color: string, dash: number[] = []) => {
+      ctx.beginPath();
+      path.forEach((p, i) => (i ? ctx.lineTo(ox + p.x * k, oy + p.y * k) : ctx.moveTo(ox + p.x * k, oy + p.y * k)));
+      ctx.setLineDash(dash); ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.setLineDash([]);
+    };
+    const rw = h * 0.07;
+    stroke(rw + 8, '#ffffffcc'); stroke(rw, '#a33f29'); stroke(2, '#ffffff66', [10, 12]);
+    const lead = board[0]; // ความคืบหน้าของผู้นำ (แถบเขียวตามเส้นทาง)
+    if (lead) {
+      const n = Math.max(1, Math.round(lead.p * (path.length - 1)));
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) { const q = at(i / (path.length - 1)); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+      ctx.lineWidth = rw * 0.28; ctx.strokeStyle = '#3ddc9780'; ctx.stroke();
+    }
+    const s0 = at(0), s1 = at(1);
+    ctx.fillStyle = '#fff'; ctx.font = `800 ${h * 0.026}px system-ui, sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText('START', s0.x, s0.y + rw * 0.95);
+    ctx.font = `${h * 0.06}px system-ui, sans-serif`; ctx.fillText('🏁', s1.x, s1.y - rw * 0.55);
+    const rad = h * 0.026; // นักวิ่ง: อันดับต่ำวาดก่อน ผู้นำอยู่บนสุด
+    for (const r of [...board].reverse()) {
+      const q = at(r.p), rank = r.e.rank;
+      const col = rank === 1 ? '#ffcc33' : rank === 2 ? '#d6dbe6' : rank === 3 ? '#e0905a' : '#35e0ff';
+      if (r.e.x2) { ctx.fillStyle = '#ffd40055'; ctx.beginPath(); ctx.arc(q.x, q.y, rad * 1.7, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = col; ctx.strokeStyle = '#0b0d17'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(q.x, q.y, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0b0d17'; ctx.font = `900 ${rad * 1.1}px system-ui, sans-serif`; ctx.textBaseline = 'middle';
+      ctx.fillText(String(rank), q.x, q.y + 1); ctx.textBaseline = 'alphabetic';
+      if (r.e.stunned) { ctx.font = `${rad * 1.6}px system-ui, sans-serif`; ctx.fillText('💥', q.x, q.y - rad * 1.2); }
+    }
   }
 
   private fit(text: string, maxW: number) {

@@ -1,5 +1,6 @@
 import type { BottleType } from '../bottles';
 import { DEFAULT_AVATAR, drawRunnerBack } from '../avatar';
+import { curvatureAt, type TrackShape } from './curves';
 
 // ฉากวิ่งบนมือถือแบบ 3D หลอกตา (pseudo-3D) วาดด้วย Canvas 2D อย่างเดียว ไม่ใช้ไลบรารี 3D ให้มือถือรุ่นเก่าไม่หนืด
 // กล้องอยู่ด้านหลังนักวิ่ง ลู่วิ่งพุ่งไปหาเส้นขอบฟ้า ขวดและคู่แข่งข้างหน้าวิ่งเข้าหาเราจากไกล ๆ แล้วขยายขึ้นเมื่อเข้าใกล้
@@ -23,6 +24,8 @@ const RUNNER_SCALE = 1.2;
 const LANE_W = 2 / 3; // ระยะห่างระหว่างช่อง (หน่วยความกว้างลู่ -1..1 แบ่ง 3 ช่อง)
 const PICK_PX = 56; // แตะห่างจากขวดไม่เกินนี้ถือว่าโดน
 const GHOST_ALPHA = 0.55;
+const CURVE_MAX = 0.035; // ความโค้งสูงสุดที่วาด (เรเดียน/เมตร) โค้งแรงกว่านี้ (เช่น วนกลับ) วาดเท่านี้ ไม่ให้ลู่หลุดจอ
+const CURVE_GAIN = 0.15; // ความแรงของการเลื่อนลู่ซ้าย/ขวาบนจอ
 const BOTTLE: Record<BottleType, { body: string; cap: string; label?: string }> = {
   water: { body: '#4fc3ff', cap: '#1565c0', label: '#ffffff' },
   empty: { body: 'rgba(215,222,232,.55)', cap: '#8a8f98' },
@@ -62,6 +65,10 @@ export class RunStage {
   private raceNow = () => 0;
   private travelMs = 2000;
   private trackM = 200;
+  private shape: TrackShape = 'straight';
+  private curveTab = new Float32Array(FAR_M + 12); // เมตรที่ลู่เลื่อนไปทางขวา ณ ที่ไกลจากเรา d เมตร (โค้งสะสม)
+  private curveHere = 0; // ความโค้งตรงตัวเรา (วาดตัวเอน/ฉากหลังเลื่อน)
+  private bgX = 0;
   private avatar = DEFAULT_AVATAR;
   // นักวิ่งที่อยู่ใกล้: เก็บเป็น "ห่างจากเราเท่าไร" ตามค่าของ Server (offsetM) แล้ววาดเทียบกับตำแหน่งที่เราเห็นบนจอ
   // ตำแหน่งของเราบนจอนำหน้าค่าใน Server (รวมการกดที่ยังไม่ได้ส่ง) ถ้าเทียบระยะของคนอื่นกับจอตรง ๆ
@@ -108,7 +115,8 @@ export class RunStage {
     await video.play();
   }
 
-  configure(opts: { raceNow: () => number; travelMs: number; trackM: number; avatar?: string }) {
+  configure(opts: { raceNow: () => number; travelMs: number; trackM: number; avatar?: string; shape?: TrackShape }) {
+    this.shape = opts.shape ?? 'straight';
     if (opts.avatar) this.avatar = opts.avatar;
     this.raceNow = opts.raceNow;
     this.travelMs = opts.travelMs;
@@ -176,7 +184,26 @@ export class RunStage {
   private scaleAt(dM: number) { return CAM_M / (CAM_M + Math.max(dM, -CAM_M * 0.55)); }
   private yAt(s: number) { return this.h * HORIZON_Y + this.h * (FOOT_Y - HORIZON_Y) * s; }
   /** lateral: -1 = ขอบซ้ายของลู่, 1 = ขอบขวา */
-  private xAt(lateral: number, s: number) { return this.w / 2 + lateral * this.w * TRACK_HALF * s; }
+  private xAt(lateral: number, s: number) {
+    // ทางเลี้ยว: ของที่อยู่ไกลกว่าเราเลื่อนไปตามโค้งสะสม (d หาจาก s)
+    let off = 0;
+    if (this.shape !== 'straight' && s < 1) {
+      const d = Math.min(this.curveTab.length - 1.001, CAM_M * (1 / s - 1));
+      const i = Math.floor(d), f = d - i;
+      off = (this.curveTab[i] * (1 - f) + this.curveTab[i + 1] * f) * s * this.w * CURVE_GAIN;
+    }
+    return this.w / 2 + off + lateral * this.w * TRACK_HALF * s;
+  }
+  /** ตารางโค้งสะสมข้างหน้า: heading(u) = ∫ความโค้ง, เลื่อน(d) = ∫heading (ทำทุกเฟรมเมื่อเป็นทางเลี้ยว) */
+  private buildCurveTab() {
+    let head = 0, off = 0;
+    this.curveTab[0] = 0;
+    for (let i = 1; i < this.curveTab.length; i++) {
+      head += Math.max(-CURVE_MAX, Math.min(CURVE_MAX, curvatureAt(this.shape, this.trackM, this.distanceM + i - 0.5)));
+      off += head;
+      this.curveTab[i] = off;
+    }
+  }
   /** ขวดไกล ๆ ไม่ย่อเล็กจนแตะไม่ได้ */
   private bottleScale(s: number) { return 0.45 + 0.55 * Math.min(s, 1.6); }
 
@@ -194,6 +221,11 @@ export class RunStage {
     if (this.boost > 0) this.boost = Math.max(0, this.boost - dt);
 
     const { ctx, w, h } = this;
+    if (this.shape !== 'straight') {
+      this.buildCurveTab();
+      this.curveHere = Math.max(-CURVE_MAX, Math.min(CURVE_MAX, curvatureAt(this.shape, this.trackM, this.distanceM)));
+      this.bgX -= this.curveHere * this.speed * dt * w * 1.6; // ฉากหลังไหลสวนทางโค้ง
+    } else this.curveHere = 0;
     ctx.clearRect(0, 0, w, h);
     if (this.mode === 'plain') this.drawSky();
     this.drawTrack();
@@ -231,7 +263,8 @@ export class RunStage {
     ctx.fillStyle = '#ffffff1c';
     for (let i = 0; i < 14; i++) {
       const bw = w * (0.05 + ((i * 37) % 5) * 0.012), bh = h * (0.02 + ((i * 53) % 7) * 0.008);
-      ctx.fillRect((i / 14) * w * 1.05 - bw / 2, hy - bh, bw, bh);
+      const span = w * 1.05, bx = (((i / 14) * span + this.bgX) % span + span) % span;
+      ctx.fillRect(bx - bw / 2, hy - bh, bw, bh);
     }
     const grass = ctx.createLinearGradient(0, hy, 0, h);
     grass.addColorStop(0, '#24603a'); grass.addColorStop(1, '#3a9a5a');
@@ -443,6 +476,7 @@ export class RunStage {
     ctx.beginPath(); ctx.ellipse(x, footY, 22 * RUNNER_SCALE * (1 - jumpY / 200), 6 * RUNNER_SCALE, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save();
     ctx.translate(x, footY - jumpY); ctx.scale(RUNNER_SCALE, RUNNER_SCALE);
+    ctx.rotate(this.curveHere * 6); // เอนตามโค้ง
     if (this.stumbleT > 0) ctx.rotate(Math.sin(this.stumbleT * 40) * 0.12 * (this.stumbleT / 0.9)); // ตัวเซ
     drawRunnerBack(ctx, 0, 0, this.avatar, {
       phase: this.phase, swing: Math.min(1, 0.2 + this.speed / 5), x2: this.x2, aura: Math.max(0, (this.power - 3) / 2),

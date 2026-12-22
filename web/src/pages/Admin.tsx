@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, fmt, fmtTime, session, type User } from '../api';
 import { fmtRace, raceNowOf, useNow, useRaidStatus } from '../useRaidStatus';
 import Login from './Login';
+import { pathPoints, SHAPE_LABEL, TRACK_SHAPES, type TrackShape } from '../ar/curves';
 
 // ตาราง bosses เดิม = สนามแข่ง (trackM = ความยาวเป็นเมตร)
-interface Track { id: number; name: string; description: string | null; trackM: number; timeLimitSec: number; modelUrl: string; mindUrl: string; rewardText: string | null; bottleGapMs: number | null; defaultBottleGapMs?: number }
+interface Track { id: number; name: string; description: string | null; trackM: number; timeLimitSec: number; modelUrl: string; mindUrl: string; rewardText: string | null; bottleGapMs: number | null; defaultBottleGapMs?: number; shape: TrackShape }
 interface Flag { id: number; reason: string; meta: Record<string, unknown> | null; created_at: string; player_name: string | null; employee_id: number }
 interface RaidHistory { id: number; status: string; track_m: number; started_at: string; ended_at: string | null; track_name: string }
 interface RankRow { rank: number; name: string; distanceM: number; finishMs: number | null; taps: number; jumps: number; water: number; empty: number; beer: number; powerX2: number; hits: number }
@@ -226,7 +227,7 @@ function RaidPanel({ onAuthError }: { onAuthError: () => void }) {
   );
 }
 
-const emptyTrack: Omit<Track, 'id'> = { name: '', description: '', trackM: 200, timeLimitSec: 120, modelUrl: '/assets/boss/runner.glb', mindUrl: '/assets/targets/boss.mind', rewardText: '', bottleGapMs: null };
+const emptyTrack: Omit<Track, 'id'> = { name: '', description: '', trackM: 200, timeLimitSec: 120, modelUrl: '/assets/boss/runner.glb', mindUrl: '/assets/targets/boss.mind', rewardText: '', bottleGapMs: null, shape: 'straight' };
 
 function TrackPanel() {
   const [list, setList] = useState<Track[]>([]);
@@ -253,7 +254,7 @@ function TrackPanel() {
         <h2>สนามทั้งหมด <button className="btn small" onClick={() => setEdit({ ...emptyTrack })}>+ เพิ่ม</button></h2>
         <table><tbody>
           {list.map((t) => (
-            <tr key={t.id}><td>{t.id}</td><td>{t.name}</td><td className="num">{fmt(t.trackM)} ม.</td><td>{t.timeLimitSec} วินาที</td>
+            <tr key={t.id}><td>{t.id}</td><td>{t.name}</td><td className="num">{fmt(t.trackM)} ม.</td><td>{t.timeLimitSec} วินาที</td><td className="muted">{SHAPE_LABEL[t.shape] ?? SHAPE_LABEL.straight}</td>
               <td className="muted">ขวดทุก ~{((t.bottleGapMs ?? t.defaultBottleGapMs ?? 2500) / 1000).toFixed(1)} วิ</td>
               <td><button className="btn link small" onClick={() => setEdit({ ...t, description: t.description ?? '', rewardText: t.rewardText ?? '' })}>แก้ไข</button></td></tr>
           ))}
@@ -268,6 +269,11 @@ function TrackPanel() {
             <label>ความยาวสนาม (เมตร)<input type="number" min={10} max={100000} value={edit.trackM} onChange={(e) => set('trackM', Number(e.target.value))} required /></label>
             <label>เวลาแข่ง (วินาที)<input type="number" min={30} max={3600} value={edit.timeLimitSec} onChange={(e) => set('timeLimitSec', Number(e.target.value))} required /></label>
           </div>
+          <label>รูปทรงสนาม (แสดงผลอย่างเดียว ทุกคนวิ่งระยะเท่ากัน)
+            <select value={edit.shape} onChange={(e) => set('shape', e.target.value as TrackShape)}>
+              {TRACK_SHAPES.map((sh) => <option key={sh} value={sh}>{SHAPE_LABEL[sh]}</option>)}
+            </select></label>
+          <ShapePreview shape={edit.shape} trackM={edit.trackM} />
           <label>ความถี่ขวด (วินาทีเฉลี่ยระหว่างขวด, ว่าง = ค่าตั้งต้น {((edit.defaultBottleGapMs ?? 2500) / 1000).toFixed(1)})
             <input type="number" min={0.8} max={20} step={0.1} value={edit.bottleGapMs == null ? '' : edit.bottleGapMs / 1000}
               onChange={(e) => set('bottleGapMs', e.target.value === '' ? null : Math.round(Number(e.target.value) * 1000))} /></label>
@@ -278,5 +284,22 @@ function TrackPanel() {
         </form>
       )}
     </div>
+  );
+}
+
+/** ภาพตัวอย่างรูปทรงสนามมองจากด้านบน (เส้นเดียวกับที่ทีวีใช้วาดแผนที่) */
+function ShapePreview({ shape, trackM }: { shape: TrackShape; trackM: number }) {
+  const pts = pathPoints(shape, Math.max(10, trackM), 120);
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(1, Math.max(...xs) - x0), h = Math.max(1, Math.max(...ys) - y0);
+  const pad = Math.max(w, h) * 0.08;
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(p.x - x0).toFixed(1)},${(p.y - y0).toFixed(1)}`).join(' ');
+  const end = pts[pts.length - 1];
+  return (
+    <svg className="shape-preview" viewBox={`${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`} role="img" aria-label="ตัวอย่างรูปทรงสนาม">
+      <path d={d} fill="none" stroke="#a33f29" strokeWidth={Math.max(w, h) * 0.04} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={0} cy={0} r={Math.max(w, h) * 0.03} fill="#3ddc97" />
+      <text x={end.x - x0} y={end.y - y0 - Math.max(w, h) * 0.04} fontSize={Math.max(w, h) * 0.08} textAnchor="middle">🏁</text>
+    </svg>
   );
 }

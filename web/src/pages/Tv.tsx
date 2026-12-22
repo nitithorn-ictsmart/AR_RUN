@@ -4,6 +4,7 @@ import { fmt, fmtTime } from '../api';
 import { fmtRace, raceNowOf, useNow, useRaidStatus, type PodiumEntry, type RaceEvent, type TopEntry } from '../useRaidStatus';
 import { GameAudio } from '../audio';
 import { TvStage } from '../ar/TvStage';
+import { asShape, type TrackShape } from '../ar/curves';
 
 // จอทีวีเล่นเพลงหลัก (ต่อลำโพงโถงกลาง) ถ้าเบราว์เซอร์ไม่ให้เล่นเอง จะมีปุ่ม "แตะเพื่อเปิดเสียง" ครั้งเดียว
 // หรือเปิด Chrome แบบ kiosk ด้วย --autoplay-policy=no-user-gesture-required
@@ -86,7 +87,7 @@ export default function Tv() {
           )}
           <main className="tv-main">
             <section className="tv-top tv-lanes">
-              <TvTrack top={top} trackM={trackM} />
+              <TvTrack top={top} trackM={trackM} shape={asShape(snap?.shape)} />
               {!top.length && <p className="muted tv-empty">ยังไม่มีใครลงสนาม มาเป็นคนแรก!</p>}
             </section>
             <section className="tv-side">
@@ -140,7 +141,7 @@ export default function Tv() {
 }
 
 // ลู่ Top 10 แบบ 3D (วาดด้วย Canvas ใน ar/TvStage.ts)
-function TvTrack({ top, trackM }: { top: TopEntry[]; trackM: number }) {
+function TvTrack({ top, trackM, shape }: { top: TopEntry[]; trackM: number; shape: TrackShape }) {
   const el = useRef<HTMLDivElement>(null);
   const stage = useRef<TvStage | null>(null);
   useEffect(() => {
@@ -148,6 +149,6 @@ function TvTrack({ top, trackM }: { top: TopEntry[]; trackM: number }) {
     stage.current = s;
     return () => { s.dispose(); stage.current = null; };
   }, []);
-  useEffect(() => { stage.current?.setTop(top, trackM); }, [top, trackM]);
+  useEffect(() => { stage.current?.setTop(top, trackM, shape); }, [top, trackM, shape]);
   return <div ref={el} className="tv-stage" />;
 }

@@ -10,6 +10,7 @@ export interface Snapshot {
   trackName?: string;
   rewardText?: string;
   trackM?: number;
+  shape?: string;
   durationMs?: number;
   startedAt?: number;
   endsAt?: number;

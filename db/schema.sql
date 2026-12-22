@@ -93,3 +93,6 @@ ALTER TABLE raids ADD CONSTRAINT raids_status_check CHECK (status IN ('running',
 
 -- ความถี่ขวดของแต่ละสนาม (ms เฉลี่ยระหว่างขวด) NULL = ใช้ BOTTLE_GAP_MS ใน .env (Blueprint ข้อ 5.1 ฟอร์มสนาม)
 ALTER TABLE bosses ADD COLUMN IF NOT EXISTS bottle_gap_ms INTEGER CHECK (bottle_gap_ms IS NULL OR bottle_gap_ms BETWEEN 800 AND 20000);
+
+-- รูปทรงสนาม (แสดงผลอย่างเดียว ระยะ/กติกาเหมือนกันหมด): straight = ทางตรง, scurve/oval/zigzag = ทางเลี้ยว (ต้องตรงกับ web/src/ar/curves.ts)
+ALTER TABLE bosses ADD COLUMN IF NOT EXISTS shape VARCHAR(16) NOT NULL DEFAULT 'straight' CHECK (shape IN ('straight', 'scurve', 'oval', 'zigzag'));

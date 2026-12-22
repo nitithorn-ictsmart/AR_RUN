@@ -214,7 +214,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                         </tbody>
                     </table>
                 </div></div>
-                <p class="txt">สนาม (ความยาว, เวลา, ความถี่ขวด) ตั้งที่หน้า Admin: ค่าเริ่มต้น <strong>200 เมตร / 120 วินาที</strong> ความถี่ขวดตั้งต่อสนามได้ (คอลัมน์ <code class="c">bosses.bottle_gap_ms</code> 800–20000 ms ว่าง = <code class="c">BOTTLE_GAP_MS</code>)</p>
+                <p class="txt">สนาม (ความยาว, เวลา, ความถี่ขวด) ตั้งที่หน้า Admin: ค่าเริ่มต้น <strong>200 เมตร / 120 วินาที</strong> <strong>รูปทรงสนาม</strong> (<code class="c">bosses.shape</code>: <code class="c">straight</code> / <code class="c">scurve</code> / <code class="c">oval</code> / <code class="c">zigzag</code>) เป็นเรื่องของภาพล้วน ๆ Server ไม่รู้เรื่องโค้ง ระยะ/กติกา/อันดับเหมือนทางตรง (เก็บใน <code class="c">raid:current.shape</code> ส่งไปกับ session / snapshot / race_start) ความถี่ขวดตั้งต่อสนามได้ (คอลัมน์ <code class="c">bosses.bottle_gap_ms</code> 800–20000 ms ว่าง = <code class="c">BOTTLE_GAP_MS</code>)</p>
                 <p class="txt">เพดานคิดแบบ <strong>ปัดลง + ยกเศษเวลาไปชุดถัดไป</strong> (ไม่ปัดขึ้น) บอทที่ส่งถี่ทุก 100 ms จึงได้ไม่เกิน 10 ครั้ง/วินาทีจริง (load test: ~9.3)</p>
 
                 <h3 class="sub-h">1.2.1 สมดุลสองปุ่ม (ยืนยันแล้ว 21 ธ.ค. ใช้ในโค้ดแล้ว)</h3>
@@ -340,7 +340,8 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                             <tr><td>ตาราง <code class="c">bosses</code> (<code class="c">max_hp</code>, <code class="c">time_limit</code>)</td><td>สนาม: <code class="c">max_hp</code> = ความยาวสนาม (เมตร), <code class="c">time_limit</code> = เวลาแข่ง</td></tr>
                             <tr><td>ตาราง <code class="c">raids</code>, key <code class="c">run:raid:{id}:*</code></td><td>รอบการแข่ง</td></tr>
                             <tr><td>ตาราง <code class="c">damage_logs</code> (<code class="c">damage</code>, <code class="c">kind</code>)</td><td>log การวิ่ง: <code class="c">damage</code> = เซนติเมตรที่ได้, <code class="c">kind</code> = run / jump / water / empty / beer / power / finish (<code class="c">finish</code>: <code class="c">damage</code> = เวลาแข่ง ms)</td></tr>
-                            <tr><td><code class="c">RunStage.ts</code> (แทน BossStage)</td><td>ฉากวิ่งบนมือถือ 3D หลอกตา (pseudo-3D) ด้วย Canvas 2D มองจากด้านหลังนักวิ่ง (ตัด three.js / MindAR ออกแล้ว ไม่ใช้ไลบรารี 3D)</td></tr>                             <tr><td><code class="c">TvStage.ts</code></td><td>ลู่ Top 10 บนจอทีวีแบบ 3D หลอกตา: สนามมองเฉียง 10 ลู่เรียงลึก อันดับ 1 อยู่ลู่หน้าสุด</td></tr>
+                            <tr><td><code class="c">RunStage.ts</code> (แทน BossStage)</td><td>ฉากวิ่งบนมือถือ 3D หลอกตา (pseudo-3D) ด้วย Canvas 2D มองจากด้านหลังนักวิ่ง (ตัด three.js / MindAR ออกแล้ว ไม่ใช้ไลบรารี 3D)</td></tr>                             <tr><td><code class="c">curves.ts</code></td><td>รูปทรงสนาม: ช่วงโค้งของแต่ละแบบ <code class="c">curvatureAt()</code> (มือถือ) และ <code class="c">pathPoints()</code> (ทีวี/ภาพตัวอย่างใน Admin) ต้องตรงกับ <code class="c">TRACK_SHAPES</code> ใน race.js</td></tr>
+                            <tr><td><code class="c">TvStage.ts</code></td><td>ลู่ Top 10 บนจอทีวีแบบ 3D หลอกตา: สนามมองเฉียง 10 ลู่เรียงลึก อันดับ 1 อยู่ลู่หน้าสุด</td></tr>
                         </tbody>
                     </table>
                 </div></div>
@@ -421,7 +422,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                     <li>เก็บ: admin (<code class="c">employees</code> เหลือเฉพาะ admin), สนาม (<code class="c">bosses</code>), รอบ (<code class="c">raids</code>), และ log (<code class="c">damage_logs</code>, <code class="c">cheat_flags</code> มีคอลัมน์ <code class="c">player_name</code>)</li>
                     <li>log เขียนแบบ batch ไม่อยู่ในเส้นทางที่ผู้เล่นรอ ระหว่างแข่ง Redis เป็นแหล่งความจริง ตอนจบรอบสรุปอันดับลงตาราง</li>
                     <li><code class="c">damage_logs.kind</code> รับ <code class="c">run</code>, <code class="c">jump</code> (damage = ซม. ส่วนกระโดด = ระยะก่อนหักตอนชน − ส่วนวิ่งที่ปัดแล้ว <code class="c">hit</code> (ชนสิ่งกีดขวาง damage = ซม.ที่ถอย) ผลรวม run + jump − hit เท่ากับระยะใน Redis พอดี), <code class="c">water</code>, <code class="c">empty</code>, <code class="c">beer</code>, <code class="c">power</code> (แตะขวดพลัง), <code class="c">finish</code> (damage = เวลาแข่ง ms) ตารางควิซถูกเอาออกแล้ว (schema.sql มี <code class="c">DROP TABLE IF EXISTS</code>)</li>
-                    <li><code class="c">bosses.bottle_gap_ms</code> (NULL ได้) ความถี่ขวดต่อสนาม | <code class="c">db:reset-game</code> ไม่ reset เลขรอบ เพื่อไม่ให้ชนกับ key ของรอบเก่าที่ยังค้างใน Redis</li>
+                    <li><code class="c">bosses.bottle_gap_ms</code> (NULL ได้) ความถี่ขวดต่อสนาม | <code class="c">bosses.shape</code> รูปทรงสนาม (CHECK 4 ค่า ค่าตั้งต้น straight) | <code class="c">db:reset-game</code> ไม่ reset เลขรอบ เพื่อไม่ให้ชนกับ key ของรอบเก่าที่ยังค้างใน Redis</li>
                     <li>Seed: สนามตั้งต้น 200 ม. / 120 วินาที</li>
                 </ul>
             </section>
@@ -432,8 +433,8 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                 <h3 class="sub-h">5.1 หน้าจอ</h3>
                 <ul class="ul">
                     <li><strong>มือถือ <code class="c">/play</code>:</strong> โหมดกล้องหลังเป็นฉากหลังเป็นค่าเริ่มต้น (มีปุ่ม "เล่นแบบไม่ใช้กล้อง") <code class="c">RunStage.ts</code> วาดฉาก 3D หลอกตามองจากด้านหลังนักวิ่ง: ลู่ 3 ช่องพุ่งไปหาขอบฟ้า ต้นไม้/ตึกสองข้างทางวิ่งผ่าน ขวดโผล่ที่ขอบฟ้าแล้ววิ่งเข้าหาเราเร็วกว่าฉากอย่างน้อย 2 เท่า คู่แข่งที่อยู่ใกล้เป็นเงาโปร่งในช่องซ้าย/ขวา ปุ่ม<strong>วิ่งล่างขวา</strong>และ<strong>กระโดดล่างซ้าย</strong>ขนาดใหญ่เท่ากันสำหรับสองนิ้วโป้ง แตะ<strong>ขวดพลัง ⚡</strong>ได้ ×2 แถบ Power Level 5 ช่อง มินิแมพระยะ/อันดับ วางปุ่มไว้มุมล่างให้นิ้วไม่บังขวดกลางจอ วาดแบบเบา (2D เป็นหลัก) ให้มือถือรุ่นเก่าไม่หนืด</li>
-                    <li><strong>จอทีวี <code class="c">/tv</code>:</strong> ลู่ Top 10 แบบ 3D หลอกตา (สนามมองเฉียง อันดับ 1 อยู่ลู่หน้าสุด แซงแล้วตัวละครย้ายลู่ ชื่อ/Power ซ้าย ระยะ/เวลาขวา), แถบจุดเล็กแทนผู้เล่นที่เหลือ (<code class="c">ZCOUNT</code> ต่อช่วงระยะ ไม่ส่งทั้ง 300 คน), เวลาที่เหลือ, แถบผู้ชนะเมื่อมีคนถึงเส้นชัย, QR ไป <code class="c">/play</code> (สร้างจาก <code class="c">location.origin</code> ด้วย <code class="c">qrcode-generator</code>) ตัวใหญ่ตอนรอ มุมขวาล่างระหว่างแข่ง</li>
-                    <li><strong>Admin <code class="c">/admin</code>:</strong> ฟอร์มสนาม (ชื่อ, ความยาว, เวลา, ความถี่ขวด), ปุ่มเริ่ม/หยุดชั่วคราว/ต่อ/จบ, สรุปผล: อันดับทั้งหมด, เวลาถึงเส้นชัย, ขวดน้ำที่เก็บ, จำนวนครั้งที่แตะขวดเปล่า/เบียร์, รายการต้องสงสัย</li>
+                    <li><strong>จอทีวี <code class="c">/tv</code>:</strong> (สนามทางเลี้ยว = แผนที่สนามมองจากบน + ตารางอันดับ) ลู่ Top 10 แบบ 3D หลอกตา (สนามมองเฉียง อันดับ 1 อยู่ลู่หน้าสุด แซงแล้วตัวละครย้ายลู่ ชื่อ/Power ซ้าย ระยะ/เวลาขวา), แถบจุดเล็กแทนผู้เล่นที่เหลือ (<code class="c">ZCOUNT</code> ต่อช่วงระยะ ไม่ส่งทั้ง 300 คน), เวลาที่เหลือ, แถบผู้ชนะเมื่อมีคนถึงเส้นชัย, QR ไป <code class="c">/play</code> (สร้างจาก <code class="c">location.origin</code> ด้วย <code class="c">qrcode-generator</code>) ตัวใหญ่ตอนรอ มุมขวาล่างระหว่างแข่ง</li>
+                    <li><strong>Admin <code class="c">/admin</code>:</strong> ฟอร์มสนาม (ชื่อ, ความยาว, เวลา, รูปทรงสนาม + ภาพตัวอย่าง, ความถี่ขวด), ปุ่มเริ่ม/หยุดชั่วคราว/ต่อ/จบ, สรุปผล: อันดับทั้งหมด, เวลาถึงเส้นชัย, ขวดน้ำที่เก็บ, จำนวนครั้งที่แตะขวดเปล่า/เบียร์, รายการต้องสงสัย</li>
                 </ul>
 
                 <h3 class="sub-h">5.2 เสียง</h3>

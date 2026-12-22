@@ -107,7 +107,10 @@ async function standings(raidId, n) {
   ].map((x, i) => ({ rank: i + 1, ...x, name: names[i] || `#${x.id}`, avatar: normalizeAvatar(avatars[i]) }));
 }
 
+/** รูปทรงสนาม (แสดงผลอย่างเดียว) ต้องตรงกับ web/src/ar/curves.ts และ CHECK ใน schema.sql */
+const TRACK_SHAPES = ['straight', 'scurve', 'oval', 'zigzag'];
+
 module.exports = {
-  BOTTLE_EFFECT, raceMs, generateBottles, saveBottles, parseBottle, bottleWindow,
+  TRACK_SHAPES, BOTTLE_EFFECT, raceMs, generateBottles, saveBottles, parseBottle, bottleWindow,
   generateObstacles, saveObstacles, parseObstacle, obstacleWindow, standings,
 };

@@ -14,6 +14,8 @@ function trackInput(b = {}) {
     if (!URL_RE.test(s)) throw new HttpError(400, 'invalid_input', `${name} ต้องเป็น path (/assets/...) หรือ https://`);
     return s;
   };
+  const shape = b.shape === undefined || b.shape === null || b.shape === '' ? 'straight' : b.shape;
+  if (!race.TRACK_SHAPES.includes(shape)) throw new HttpError(400, 'invalid_input', 'รูปทรงสนามไม่ถูกต้อง');
   return {
     name: strField(b.name, 'ชื่อสนาม', { max: 100 }),
     description: b.description ? strField(b.description, 'คำอธิบาย', { max: 1000 }) : null,
@@ -22,6 +24,7 @@ function trackInput(b = {}) {
     modelUrl: url(b.modelUrl ?? '/assets/boss/runner.glb', 'ไฟล์โมเดลนักวิ่ง (.glb)'),
     mindUrl: url(b.mindUrl ?? '/assets/targets/boss.mind', 'ไฟล์ป้าย (.mind)'),
     rewardText: b.rewardText ? strField(b.rewardText, 'รางวัล', { max: 300 }) : null,
+    shape,
     // ความถี่ขวด: ห่างกันเฉลี่ยกี่ ms (ว่าง = ค่า BOTTLE_GAP_MS ใน .env)
     bottleGapMs: b.bottleGapMs === undefined || b.bottleGapMs === null || b.bottleGapMs === ''
       ? null : intField(b.bottleGapMs, 'ความถี่ขวด (ms)', { min: 800, max: 20000 }),
@@ -31,7 +34,7 @@ function trackInput(b = {}) {
 const trackRow = (b) => ({
   id: b.id, name: b.name, description: b.description, trackM: Number(b.max_hp), timeLimitSec: b.time_limit_sec,
   modelUrl: b.model_url, mindUrl: b.mind_url, rewardText: b.reward_text, updatedAt: b.updated_at,
-  bottleGapMs: b.bottle_gap_ms, defaultBottleGapMs: config.game.bottleGapMs,
+  shape: b.shape, bottleGapMs: b.bottle_gap_ms, defaultBottleGapMs: config.game.bottleGapMs,
 });
 
 async function raidSummary(raidId) {
@@ -85,9 +88,9 @@ function buildApp() {
   app.post('/api/admin/bosses', async (req, res) => {
     const b = trackInput(req.body);
     const { rows } = await db.query(
-      `INSERT INTO bosses (name, description, max_hp, time_limit_sec, model_url, mind_url, reward_text, bottle_gap_ms)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [b.name, b.description, b.trackM, b.timeLimitSec, b.modelUrl, b.mindUrl, b.rewardText, b.bottleGapMs],
+      `INSERT INTO bosses (name, description, max_hp, time_limit_sec, model_url, mind_url, reward_text, bottle_gap_ms, shape)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [b.name, b.description, b.trackM, b.timeLimitSec, b.modelUrl, b.mindUrl, b.rewardText, b.bottleGapMs, b.shape],
     );
     res.status(201).json(trackRow(rows[0]));
   });
@@ -96,8 +99,8 @@ function buildApp() {
     const b = trackInput(req.body);
     const { rows } = await db.query(
       `UPDATE bosses SET name=$2, description=$3, max_hp=$4, time_limit_sec=$5, model_url=$6, mind_url=$7,
-              reward_text=$8, bottle_gap_ms=$9, updated_at=now() WHERE id=$1 RETURNING *`,
-      [id, b.name, b.description, b.trackM, b.timeLimitSec, b.modelUrl, b.mindUrl, b.rewardText, b.bottleGapMs],
+              reward_text=$8, bottle_gap_ms=$9, shape=$10, updated_at=now() WHERE id=$1 RETURNING *`,
+      [id, b.name, b.description, b.trackM, b.timeLimitSec, b.modelUrl, b.mindUrl, b.rewardText, b.bottleGapMs, b.shape],
     );
     if (!rows[0]) throw new HttpError(404, 'not_found', 'ไม่พบสนาม');
     res.json(trackRow(rows[0]));
@@ -151,7 +154,7 @@ function buildApp() {
 
     const raid = {
       raidId: raidRow.id, trackId: b.id, name: b.name, description: b.description,
-      trackM: Number(b.max_hp), modelUrl: b.model_url, mindUrl: b.mind_url, rewardText: b.reward_text,
+      trackM: Number(b.max_hp), shape: b.shape, modelUrl: b.model_url, mindUrl: b.mind_url, rewardText: b.reward_text,
       timeLimitSec: b.time_limit_sec, durationMs: b.time_limit_sec * 1000, finishersToEnd: config.game.finishersToEnd,
       status: 'running',
       startedAt: new Date(raidRow.started_at).getTime(), endsAt: new Date(raidRow.ends_at).getTime(),
@@ -161,7 +164,7 @@ function buildApp() {
     await race.saveBottles(raid.raidId, race.generateBottles(raid.durationMs, b.bottle_gap_ms || config.game.bottleGapMs), config.game.stateTtlSec);
     await race.saveObstacles(raid.raidId, race.generateObstacles(raid.trackM), config.game.stateTtlSec);
     await store.set(K.current, JSON.stringify(raid));
-    await store.publish(K.CHANNEL, { type: 'race_start', raidId: raid.raidId, trackName: raid.name, trackM: raid.trackM, endsAt: raid.endsAt });
+    await store.publish(K.CHANNEL, { type: 'race_start', raidId: raid.raidId, trackName: raid.name, trackM: raid.trackM, shape: raid.shape, endsAt: raid.endsAt });
     log.info('raid started', { raidId: raid.raidId, trackId: b.id, by: req.user.code });
     res.status(201).json(raid);
   });
