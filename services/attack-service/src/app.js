@@ -209,7 +209,7 @@ function buildApp() {
     if (r.grossCm > 0 && baseCm > 0) {
       // ปัดส่วนวิ่งเป็นจำนวนเต็ม แล้วให้ส่วนกระโดด = ที่เหลือ
       const runCm = r.accJumps ? Math.round((r.grossCm * runBase) / baseCm) : r.grossCm;
-      if (runCm > 0) logRow(raid, req.user, 'run', r.accTaps, runCm);
+      if (runCm > 0) logRow(raid, req.user, 'run', Math.max(1, r.accTaps), runCm);
       if (r.accJumps) logRow(raid, req.user, 'jump', r.accJumps, r.grossCm - runCm);
     }
     if (r.hit) logRow(raid, req.user, 'hit', 1, r.hit.lostCm);
