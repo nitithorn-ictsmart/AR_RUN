@@ -60,7 +60,7 @@ async function buildSnapshot() {
     finishers,
     finishersToEnd: raid.finishersToEnd,
     spread,
-    top: top.map((t) => ({ rank: t.rank, empId: t.id, name: t.name, distanceM: t.distanceCm / 100, finishMs: t.finishMs, power: t.power, x2: t.x2 })),
+    top: top.map((t) => ({ rank: t.rank, empId: t.id, name: t.name, avatar: t.avatar, distanceM: t.distanceCm / 100, finishMs: t.finishMs, power: t.power, x2: t.x2 })),
     serverTime: Date.now(),
   };
 }

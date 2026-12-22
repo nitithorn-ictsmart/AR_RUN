@@ -1,6 +1,6 @@
 // fetch wrapper + เก็บ session แยกของผู้เล่นและ admin
 export type Role = 'player' | 'admin';
-export interface User { id: number; code: string; name: string; department?: string; role: Role }
+export interface User { id: number; code: string; name: string; department?: string; role: Role; avatar?: string }
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public body: Record<string, unknown> = {}) {

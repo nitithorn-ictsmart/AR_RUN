@@ -2,12 +2,14 @@
 const jwt = require('jsonwebtoken');
 const { config } = require('./config');
 const { HttpError } = require('./http-error');
+const { normalizeAvatar } = require('./avatar');
 
 const ISSUER = 'ar-raid';
 
 function signToken(emp) {
   return jwt.sign(
-    { sub: String(emp.id), code: emp.employee_code, name: emp.display_name, role: emp.role },
+    // av = ตัวละครของผู้เล่น (admin ไม่มี)
+    { sub: String(emp.id), code: emp.employee_code, name: emp.display_name, role: emp.role, ...(emp.avatar ? { av: emp.avatar } : {}) },
     config.jwt.secret,
     { expiresIn: config.jwt.expiresIn, issuer: ISSUER, algorithm: 'HS256' },
   );
@@ -15,7 +17,7 @@ function signToken(emp) {
 
 function verifyToken(token) {
   const p = jwt.verify(token, config.jwt.secret, { issuer: ISSUER, algorithms: ['HS256'] });
-  return { id: Number(p.sub), code: p.code, name: p.name, role: p.role };
+  return { id: Number(p.sub), code: p.code, name: p.name, role: p.role, avatar: normalizeAvatar(p.av) };
 }
 
 function bearer(req) {

@@ -11,6 +11,7 @@ module.exports = {
   race: require('./race'),
   ...require('./store'),
   ...require('./skills'),
+  ...require('./avatar'),
   ...require('./auth'),
   ...require('./password'),
   ...require('./http'),

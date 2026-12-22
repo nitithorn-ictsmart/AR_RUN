@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { config } = require('./config');
 const { getStore } = require('./store');
 const K = require('./keys');
+const { normalizeAvatar } = require('./avatar');
 
 const G = config.game;
 const BOTTLE_TYPES = ['water', 'empty', 'beer'];
@@ -68,14 +69,15 @@ async function standings(raidId, n) {
   }
   const ids = [...finishers.map((f) => f.member), ...runners.map((r) => r.member)];
   if (!ids.length) return [];
-  const [names, dists] = await Promise.all([
+  const [names, avatars, dists] = await Promise.all([
     store.hmGet(K.names(raidId), ids),
+    store.hmGet(K.avatars(raidId), ids),
     Promise.all(finishers.map((f) => store.zScore(K.dist(raidId), f.member))),
   ]);
   return [
     ...finishers.map((f, i) => ({ id: Number(f.member), distanceCm: Number(dists[i]) || 0, finishMs: f.score })),
     ...runners.map((r) => ({ id: Number(r.member), distanceCm: r.score, finishMs: null })),
-  ].map((x, i) => ({ rank: i + 1, ...x, name: names[i] || `#${x.id}` }));
+  ].map((x, i) => ({ rank: i + 1, ...x, name: names[i] || `#${x.id}`, avatar: normalizeAvatar(avatars[i]) }));
 }
 
 module.exports = { BOTTLE_TYPES, BOTTLE_EFFECT, raceMs, generateBottles, saveBottles, parseBottle, bottleWindow, clampPower, powerMult, standings };

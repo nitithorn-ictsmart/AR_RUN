@@ -4,7 +4,8 @@
 --   แปลงตัวเลขเป็นสตริงด้วย fmt() เท่านั้น (5.3 พิมพ์ 7.0 แต่ 5.1 พิมพ์ 7) ใช้ %.0f ไม่ใช่ %d เพราะเวลา ms เกิน
 --   จำนวนเต็ม 32 บิตของ fengari และไม่ใช้ cjson
 --
--- KEYS: 1 nonce, 2 p (HASH สถานะผู้เล่น), 3 buff (Power x2), 4 bottles (ZSET), 5 got (SET), 6 dist (ZSET), 7 finish (ZSET)
+-- KEYS: 1 nonce, 2 p (HASH สถานะผู้เล่น), 3 buff (Power x2), 4 bottles (ZSET), 5 got (SET), 6 dist (ZSET), 7 finish (ZSET),
+--       8 names (HASH), 9 avatars (HASH) ใช้ส่งนักวิ่งที่อยู่ใกล้ให้มือถือวาด
 -- ARGV: 1 nonce, 2 nonce ใหม่, 3 nonceTtl, 4 now (ms), 5 nowRace (ms), 6 taps, 7 jumps, 8 trackCm, 9 stateTtl,
 --       10 maxTapsPerSec, 11 maxJumpsPerSec, 12 maxTapsPerRequest, 13 sendEveryMs, 14 tapCm, 15 jumpCm,
 --       16 powerStart, 17 powerMax, 18 powerStep, 19 maxSpeedMult, 20 x2Mult, 21 travelMs, 22 toleranceMs,
@@ -23,6 +24,9 @@ local function num(x, d)
 end
 
 local kNonce, kP, kBuff, kBottles, kGot, kDist, kFinish = KEYS[1], KEYS[2], KEYS[3], KEYS[4], KEYS[5], KEYS[6], KEYS[7]
+local kNames, kAvatars = KEYS[8], KEYS[9]
+local unpack = unpack or table.unpack -- 5.1 / 5.3
+local NEAR = 3 -- นักวิ่งที่อยู่ใกล้: ข้างหน้าและข้างหลังฝั่งละกี่คน
 local now, nowRace = num(ARGV[4], 0), num(ARGV[5], 0)
 local taps, jumps, trackCm, stateTtl = num(ARGV[6], 0), num(ARGV[7], 0), num(ARGV[8], 0), ARGV[9]
 local maxTaps, maxJumps, maxReq, sendEvery = num(ARGV[10], 10), num(ARGV[11], 3), num(ARGV[12], 30), num(ARGV[13], 1000)
@@ -206,8 +210,28 @@ local win = redis.call('ZRANGEBYSCORE', kBottles, fmt(nowRace - 500), fmt(nowRac
 local bottles = {}
 for j = 1, #win, 2 do bottles[#bottles + 1] = win[j] .. ':' .. win[j + 1] end
 
+-- 7) นักวิ่งที่อยู่ใกล้ (เรียงตามระยะ) ไว้วาดเป็นเงาบนฉากของมือถือ: "id|ซม.|ตัวละคร|ชื่อ"
+-- ชื่อผ่าน NAME_RE ของ auth แล้ว (ไม่มี | หรือ ,)
+local near = {}
+local myR = redis.call('ZREVRANK', kDist, pid)
+if myR then
+  local list = redis.call('ZREVRANGE', kDist, fmt(math.max(0, myR - NEAR)), fmt(myR + NEAR), 'WITHSCORES')
+  local ids, cms = {}, {}
+  for j = 1, #list, 2 do
+    if list[j] ~= pid then ids[#ids + 1] = list[j]; cms[#cms + 1] = list[j + 1] end
+  end
+  if #ids > 0 then
+    local nm = redis.call('HMGET', kNames, unpack(ids))
+    local av = redis.call('HMGET', kAvatars, unpack(ids))
+    for j = 1, #ids do
+      near[#near + 1] = ids[j] .. '|' .. fmt(num(cms[j], 0)) .. '|' .. (av[j] or '') .. '|' .. (nm[j] or '')
+    end
+  end
+end
+
 local x2Now = buffUntil > now
 return {
   'ok', accTaps, accJumps, gained, distanceCm, level, buffUntil, finishMs, newFinish, rank, finishers,
   table.concat(items, ','), table.concat(flags, ','), table.concat(bottles, ','), fmt(mult(level, x2Now) * 100),
+  table.concat(near, ','),
 }

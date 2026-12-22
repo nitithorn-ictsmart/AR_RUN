@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { api, ApiError, fmtTime, session, type User } from '../api';
 import { RunClient, type RunState } from '../runClient';
+import { avatarImage } from '../avatar';
 import { GameAudio } from '../audio';
 import { BOTTLE_LABEL, SKILL_HINT, SKILL_LABEL, type Skill } from '../skills';
 import { RunStage, type StageMode } from '../ar/RunStage';
@@ -87,6 +88,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         s.setDistance(c.displayCm() / 100);
         s.setPower(c.predictedPower(), c.state.buffUntil > c.serverNow());
         s.syncBottles([...c.bottles.values()], c.taken);
+        s.setNearby(c.nearby);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -141,7 +143,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         onError: showToast,
       });
       await c.start();
-      stage.current.configure({ raceNow: () => c.raceNow(), travelMs: c.rules.bottleTravelMs, trackM: c.trackM });
+      stage.current.configure({ raceNow: () => c.raceNow(), travelMs: c.rules.bottleTravelMs, trackM: c.trackM, avatar: user.avatar });
       client.current = c;
       setPhase('playing');
       audio.play('ready');
@@ -320,7 +322,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
       {phase !== 'playing' && !ended && !paused && (
         <div className="overlay">
           <div className="card">
-            <div className="logo">🏃</div>
+            <img className="lobby-avatar" src={avatarImage(user.avatar ?? '')} alt="ตัวละครของคุณ" />
             {track?.active ? (
               <>
                 <h2>{track.name} เปิดแล้ว!</h2>
@@ -347,7 +349,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
               </>
             )}
             <p className="muted small">🔔 ถ้าไม่ได้ยินเสียง ให้ปิดโหมดเงียบของมือถือ</p>
-            <button className="btn link small" onClick={onLogout}>ไม่ใช่ {user.name}? เปลี่ยนชื่อ</button>
+            <button className="btn link small" onClick={onLogout}>ไม่ใช่ {user.name}? เปลี่ยนชื่อ / ตัวละคร</button>
           </div>
         </div>
       )}
@@ -382,7 +384,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
               {state?.rank ? ` · อันดับ ${state.rank}` : ''}</p>
             {track?.rewardText && <p className="muted">🎁 {track.rewardText}</p>}
             <p className="muted">รอรอบถัดไปได้เลย</p>
-            <button className="btn link small" onClick={onLogout}>ไม่ใช่ {user.name}? เปลี่ยนชื่อ</button>
+            <button className="btn link small" onClick={onLogout}>ไม่ใช่ {user.name}? เปลี่ยนชื่อ / ตัวละคร</button>
           </div>
         </div>
       )}

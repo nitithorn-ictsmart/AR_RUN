@@ -69,16 +69,16 @@
 
 | Method | Path | Body / คำตอบ |
 |---|---|---|
-| POST | `/api/auth/join` | `{name, deviceKey}` → token (409 `name_taken`, 400 `invalid_name`) ชื่อจองใน Redis `PLAYER_NAME_TTL_HOURS` |
+| POST | `/api/auth/join` | `{name, deviceKey, avatar?}` → token (`avatar` = `"ผิว-เสื้อ-หมวก"` 0–3/0–7/0–5 เก็บใน JWT `av`, 400 `invalid_avatar`) (409 `name_taken`, 400 `invalid_name`) ชื่อจองใน Redis `PLAYER_NAME_TTL_HOURS` |
 | POST | `/api/auth/login` | `{employeeCode, password}` เฉพาะ admin |
 | GET | `/api/auth/me` 🔒 | |
 | GET | `/api/boss/current` 🔒 | สนามปัจจุบัน |
 | GET | `/api/boss/quiz?skill=power` 🔒 / POST `/api/boss/quiz/answer` 🔒 | `{quizId, answerIndex}` ถูก = charge 1 ครั้ง (ไม่ซ้ำข้อในรอบ) |
 | POST | `/api/attack/session` 🔒 | → `{nonce, raidId, trackName, trackM, durationMs, endsAt, serverNow, raceMs, rules, state:{distanceCm, power, buffUntil, finishMs, finished, rank}, bottles:[{id,type,t}]}` |
-| POST | `/api/attack/tap` 🔒 | `{nonce, taps, jumps, events:[{type:'collect', id, t}]}` (`t` = เวลาแข่ง ms) → `{nonce (null = รอบจบ), accepted:{taps,jumps}, gainedCm, distanceCm, power, mult, buffUntil, items:[{id, ok, type, delta} \| {id, ok:false, reason: missed/duplicate/not_visible/unknown}], finished, finishMs, rank, serverNow, raceMs, bottles}` |
+| POST | `/api/attack/tap` 🔒 | `{nonce, taps, jumps, events:[{type:'collect', id, t}]}` (`t` = เวลาแข่ง ms) → `{nonce (null = รอบจบ), accepted:{taps,jumps}, gainedCm, distanceCm, power, mult, buffUntil, items:[{id, ok, type, delta} \| {id, ok:false, reason: missed/duplicate/not_visible/unknown}], finished, finishMs, rank, serverNow, raceMs, bottles, nearby:[{id, distanceCm, avatar, name}]}` (nearby = ข้างหน้า/ข้างหลังฝั่งละ 3 คน วาดเป็นเงาบนมือถือ) |
 | POST | `/api/attack/skill` 🔒 | `{nonce, skill:'power'}` → `{nonce, skill, mult, buffUntil}` |
 | GET | `/api/raid-status` | สถานะแบบ HTTP |
-| WS | `/api/raid-status/ws?key=TV_DISPLAY_KEY` | snapshot ทุก 250 ms: `top` (Top 10 พร้อม `power`, `x2`), `spread` (10 ช่วง), `finishers`, `raceMs` + event `race_start`, `finish`, `power_x2`, `raid_pause`, `raid_resume`, `race_end {status, podium}` |
+| WS | `/api/raid-status/ws?key=TV_DISPLAY_KEY` | snapshot ทุก 250 ms: `top` (Top 10 พร้อม `avatar`, `power`, `x2`), `spread` (10 ช่วง), `finishers`, `raceMs` + event `race_start`, `finish`, `power_x2`, `raid_pause`, `raid_resume`, `race_end {status, podium}` |
 | GET/POST, PUT `:id` | `/api/admin/bosses` 🔒 | สนาม `{name, trackM, timeLimitSec, rewardText, bottleGapMs?}` |
 | GET/POST, PUT `:id` | `/api/admin/quizzes` 🔒 | ควิซ (`skill='power'`) |
 | GET | `/api/admin/raid` 🔒 | |
@@ -86,7 +86,7 @@
 | GET | `/api/admin/raids/:id/summary` `/flags` 🔒 | สรุป `ranking` (เรียงเวลาถึงเส้นชัย แล้วระยะ) / รายการต้องสงสัย |
 
 ### Redis keys (ทุกตัวมี prefix `run:`, นิยามใน `keys.js`)
-`raid:current` (JSON), `raid:events` (channel), `raid:{id}:dist` / `:finish` (ZSET), `:bottles` (ZSET member `id:type` score = tHit), `:p:{pid}` (HASH power/last/lastT/capRun/wStreak/wReact), `:got:{pid}` (SET), `:buff:{pid}` (until ms + TTL), `:nonce:{pid}`, `:charge:{pid}:power`, `:quizseen:{pid}`, `:names`, `:ending`, `player:seq`, `player:name:{ชื่อ}`, `quiz:pending/cd:{pid}`, `login:fail:{code}`, `flag:{pid}:{reason}`
+`raid:current` (JSON), `raid:events` (channel), `raid:{id}:dist` / `:finish` (ZSET), `:names` / `:avatars` (HASH), `:bottles` (ZSET member `id:type` score = tHit), `:p:{pid}` (HASH power/last/lastT/capRun/wStreak/wReact), `:got:{pid}` (SET), `:buff:{pid}` (until ms + TTL), `:nonce:{pid}`, `:charge:{pid}:power`, `:quizseen:{pid}`, `:names`, `:ending`, `player:seq`, `player:name:{ชื่อ}`, `quiz:pending/cd:{pid}`, `login:fail:{code}`, `flag:{pid}:{reason}`
 
 ### damage_logs.kind
 `run` / `jump` (damage = ซม., hits = จำนวนกด), `water` / `empty` / `beer` (แตะขวดที่มีผล), `power` (ใช้ Power ×2), `finish` (damage = เวลาแข่ง ms) ผลรวม run+jump ใน log = ระยะใน Redis พอดี
@@ -95,14 +95,16 @@
 
 ```
 services/shared/src/   config, keys (Redis key ที่เดียว), store (redis + in-memory), race.js (นาฬิกาแข่ง, ตารางขวด, Power, อันดับ),
-                       raid.js (สถานะรอบ, endRaid), lua/tap.lua, lua-dev.js (fengari), skills.js, db, jwt, logger
+                       raid.js (สถานะรอบ, endRaid), lua/tap.lua, lua-dev.js (fengari), skills.js, avatar.js, db, jwt, logger
 services/{auth,boss,attack,raid-status,admin}-service/src/app.js
-web/src/               pages/{Login,Play,Tv,Admin}.tsx, ar/RunStage.ts (Canvas 2D: กล้องหรือฉากหลัง + ลู่ + ขวด + นักวิ่ง),
+web/src/               pages/{Login,Play,Tv,Admin}.tsx, ar/RunStage.ts (Canvas 2D: กล้องหรือฉากหลัง + ลู่ + ขวด + นักวิ่ง + เงาคนใกล้ ๆ),
+                       avatar.ts (วาดตัวละคร ตัวเลือกต้องตรงกับ avatar.js),
                        runClient.ts (nonce chain, รวมการกดส่งทุก sendEveryMs, ทำนาย/ไล่ระยะที่แสดง), useRaidStatus.ts, audio.ts, Qr.tsx
 web/public/assets/audio  เสียง CC0 (ดู LICENSE.md)
 db/                    create-run-db.sql, schema.sql (รันซ้ำได้), seed.sql (สนาม + ควิซ), seed-dev.sql (ข้อมูลปลอม dev)
 scripts/               db-init, dev-all, db-reset-game-data
 infra/                 nginx/ar-run, ecosystem.config.cjs, setup-ar-run.sh, backup-ar-run.sh, deploy.sh (ล็อก exit 1)
+tests/unit.js          ไม่แตะ DB/Redis: avatar + JWT + nearby ใน tap.lua ผ่าน fengari (`npm run test:unit` รันได้เสมอ)
 tests/smoke.js         ทดสอบ API ครบ flow (~70 ข้อ รวมจบรอบอัตโนมัติ 10 คน) ⚠️ สร้างข้อมูลทดสอบใน DB
 tests/load/raid-load.js  N คนวิ่ง + แตะขวด + bot, ตรวจระยะตรงกัน 3 แหล่ง (client / Redis / damage_logs)
 ```

@@ -164,6 +164,13 @@ function createMemoryStore() {
       const b = Number(stop) < 0 ? all.length + Number(stop) : Number(stop);
       return all.slice(Math.max(0, a), b + 1).map(([m]) => m);
     },
+    ZREVRANGE(k, start, stop, withScores) {
+      const all = sortedAsc(k).reverse();
+      const a = Number(start) < 0 ? all.length + Number(start) : Number(start);
+      const b = Number(stop) < 0 ? all.length + Number(stop) : Number(stop);
+      const list = all.slice(Math.max(0, a), b + 1);
+      return String(withScores || '').toUpperCase() === 'WITHSCORES' ? list.flatMap(([m, v]) => [m, zFmt(v)]) : list.map(([m]) => m);
+    },
     ZRANGEBYSCORE(k, min, max, ...o) {
       const up = o.map((x) => String(x).toUpperCase());
       const lo = zBound(min), hi = zBound(max);

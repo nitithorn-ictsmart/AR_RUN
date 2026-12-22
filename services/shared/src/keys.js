@@ -13,6 +13,7 @@ const keys = {
   player: (raidId, empId) => `raid:${raidId}:p:${empId}`,
   got: (raidId, empId) => `raid:${raidId}:got:${empId}`, // SET id ขวดที่ผู้เล่นแตะไปแล้ว (แตะได้ขวดละครั้ง)
   names: (raidId) => `raid:${raidId}:names`, // HASH employeeId -> display name
+  avatars: (raidId) => `raid:${raidId}:avatars`, // HASH employeeId -> ตัวละคร "ผิว-เสื้อ-หมวก" (avatar.js)
   ending: (raidId) => `raid:${raidId}:ending`, // lock กันจบ raid ซ้ำ
   // nonce ปัจจุบันของผู้เล่น 1 คนมีได้ทีละ 1 ค่า: ใช้แล้วหมดไป, ขอ session ใหม่จะทำให้ chain เก่าใช้ไม่ได้
   nonce: (raidId, empId) => `raid:${raidId}:nonce:${empId}`,

@@ -7,6 +7,7 @@ export interface RunRules {
   powerStart: number; powerMax: number; powerStep: number; maxSpeedMult: number;
   powerX2Mult: number; powerX2Sec: number; bottleTravelMs: number; bottleEffect: Record<BottleType, number>;
 }
+export interface NearbyRunner { id: number; distanceCm: number; avatar: string; name: string }
 export interface RunState { distanceCm: number; power: number; buffUntil: number; finished: boolean; finishMs: number | null; rank: number | null }
 interface SessionRes {
   nonce: string; trackName: string; trackM: number; durationMs: number; serverNow: number; raceMs: number;
@@ -16,6 +17,7 @@ interface ItemResult { id: number; ok: boolean; type?: BottleType; delta?: numbe
 interface TapRes {
   nonce: string | null; gainedCm: number; distanceCm: number; power: number; mult: number; buffUntil: number;
   items: ItemResult[]; finished: boolean; finishMs: number | null; rank: number | null; serverNow: number; raceMs: number; bottles: Bottle[];
+  nearby?: NearbyRunner[];
 }
 interface SkillRes { nonce: string; mult: number; buffUntil: number }
 
@@ -41,6 +43,7 @@ export class RunClient {
   private shownAt = 0;
   bottles = new Map<number, Bottle>();
   taken = new Set<number>(); // ขวดที่แตะแล้ว (ซ่อนทันที)
+  nearby: NearbyRunner[] = []; // นักวิ่งที่อยู่ใกล้ (ข้างหน้า/ข้างหลัง) จากคำตอบ /tap ล่าสุด
   private anchor = { raceMs: 0, localAt: 0, running: false };
   private clockOffset = 0; // serverNow - Date.now()
   private nonce: string | null = null;
@@ -199,6 +202,7 @@ export class RunClient {
         const wasFinished = this.finished;
         this.state = { distanceCm: r.distanceCm, power: r.power, buffUntil: r.buffUntil, finished: r.finished, finishMs: r.finishMs, rank: r.rank };
         this.sync(r.serverNow, r.raceMs, r.bottles);
+        this.nearby = r.nearby ?? [];
         if (r.items.length) this.cb.onItems?.(r.items);
         this.cb.onState(this.state);
         if (!wasFinished && this.finished) this.cb.onFinish?.(this.state);

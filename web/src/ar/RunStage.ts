@@ -1,15 +1,20 @@
 import type { BottleType } from '../skills';
+import { DEFAULT_AVATAR, drawRunner } from '../avatar';
 
 // ฉากวิ่งบนมือถือแบบ 2D มองด้านข้าง (Blueprint ข้อ 5.1): นักวิ่งอยู่ซ้ายจอ ฉากหลังเลื่อนตามระยะ ขวดไหลมาจากขวา
 // วาดด้วย Canvas 2D อย่างเดียว ให้มือถือรุ่นเก่าไม่หนืด
 // camera = วิดีโอกล้องหลังเป็นฉากหลัง (canvas โปร่งใสทับ), plain = ไม่ใช้กล้อง
 export type StageMode = 'camera' | 'plain';
 export interface StageBottle { id: number; type: BottleType; t: number }
+/** นักวิ่งคนอื่นที่อยู่ใกล้ (จาก Server ทุกครั้งที่ส่งการกด) วาดเป็นเงาจาง ๆ บนลู่ */
+export interface StageRunner { id: number; distanceCm: number; avatar: string; name: string }
 
 const RUNNER_X = 0.2; // ตำแหน่งนักวิ่ง (สัดส่วนความกว้างจอ)
 const GROUND_Y = 0.52; // พื้นสนาม (สัดส่วนความสูงจอ) อยู่เหนือปุ่มด้านล่าง ไม่ให้นิ้วบังขวด
 const PX_PER_M = 34; // ฉากหลังเลื่อน 34 px ต่อ 1 เมตร
-const PICK_PX = 56; // แตะห่างจากขวดไม่เกินนี้ถือว่าโดน
+const PICK_PX = 56;
+const GHOST_SCALE = 0.8; // เงาของคนอื่นเล็กกว่าและอยู่ลู่ด้านใน
+const GHOST_ALPHA = 0.5; // แตะห่างจากขวดไม่เกินนี้ถือว่าโดน
 const BOTTLE: Record<BottleType, { body: string; cap: string; label?: string }> = {
   water: { body: '#4fc3ff', cap: '#1565c0', label: '#ffffff' },
   empty: { body: 'rgba(215,222,232,.55)', cap: '#8a8f98' },
@@ -39,6 +44,9 @@ export class RunStage {
   private raceNow = () => 0;
   private travelMs = 2000;
   private trackM = 200;
+  private avatar = DEFAULT_AVATAR;
+  // นักวิ่งที่อยู่ใกล้: ระยะที่แสดงเลื่อนนุ่ม ๆ เข้าหาค่าจาก Server (Server ส่งมาเป็นช่วง ๆ)
+  private ghosts = new Map<number, StageRunner & { shownM: number; lastM: number; speed: number; phase: number }>();
 
   private constructor(private container: HTMLElement, private mode: StageMode) {}
 
@@ -80,7 +88,8 @@ export class RunStage {
     await video.play();
   }
 
-  configure(opts: { raceNow: () => number; travelMs: number; trackM: number }) {
+  configure(opts: { raceNow: () => number; travelMs: number; trackM: number; avatar?: string }) {
+    if (opts.avatar) this.avatar = opts.avatar;
     this.raceNow = opts.raceNow;
     this.travelMs = opts.travelMs;
     this.trackM = opts.trackM;
@@ -89,6 +98,18 @@ export class RunStage {
   /** ระยะที่แสดง (เมตร) */
   setDistance(m: number) { this.distanceM = m; }
   setPower(level: number, x2: boolean) { this.power = level; this.x2 = x2; }
+
+  /** นักวิ่งที่อยู่ใกล้ชุดล่าสุดจาก Server (คนที่ไม่อยู่ในชุดแล้วหายไป) */
+  setNearby(list: StageRunner[]) {
+    const seen = new Set<number>();
+    for (const r of list) {
+      seen.add(r.id);
+      const g = this.ghosts.get(r.id);
+      if (g) Object.assign(g, r);
+      else this.ghosts.set(r.id, { ...r, shownM: r.distanceCm / 100, lastM: r.distanceCm / 100, speed: 0, phase: r.id });
+    }
+    for (const id of this.ghosts.keys()) if (!seen.has(id)) this.ghosts.delete(id);
+  }
 
   /** ขวดที่รู้จักทั้งหมด (จาก Server) ไม่รวมที่แตะไปแล้ว */
   syncBottles(list: StageBottle[], taken: Set<number>) {
@@ -181,6 +202,27 @@ export class RunStage {
       ctx.fillStyle = '#fff'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.fillText('🏁', fx + 8, gy - 14);
     }
 
+    // นักวิ่งคนอื่นที่อยู่ใกล้: เงาจาง ๆ บนลู่ด้านใน พร้อมชื่อ
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    for (const g of this.ghosts.values()) {
+      const target = g.distanceCm / 100;
+      g.shownM += (target - g.shownM) * Math.min(1, dt * 3);
+      const v = dt > 0 ? (g.shownM - g.lastM) / dt : 0;
+      g.lastM = g.shownM;
+      g.speed += (Math.max(0, Math.min(v, 15)) - g.speed) * Math.min(1, dt * 4);
+      g.phase += dt * (3 + g.speed * 3.2);
+      const x = rx + (g.shownM - this.distanceM) * PX_PER_M;
+      if (x < -40 || x > w + 40) continue;
+      ctx.save();
+      ctx.globalAlpha = GHOST_ALPHA;
+      ctx.translate(x, gy + 8);
+      ctx.scale(GHOST_SCALE, GHOST_SCALE);
+      drawRunner(ctx, 0, 0, g.avatar, { phase: g.phase, swing: Math.min(1, 0.2 + g.speed / 5) });
+      ctx.restore();
+      ctx.fillStyle = '#ffffffcc';
+      ctx.fillText(g.name, x + 4, gy + 8 - 104 * GHOST_SCALE);
+    }
+
     // เส้นความเร็วตอน Power x2
     if (this.x2 || this.boost > 0) {
       ctx.strokeStyle = this.x2 ? 'rgba(255,212,0,.55)' : 'rgba(255,255,255,.4)';
@@ -239,35 +281,11 @@ export class RunStage {
 
   private drawRunner(x: number, footY: number) {
     const { ctx } = this;
-    const swing = Math.min(1, 0.2 + this.speed / 5);
-    const s = Math.sin(this.phase) * swing;
-    const hipY = footY - 34, shoulderY = hipY - 30;
-    ctx.save();
-    // เงา
-    ctx.fillStyle = '#0005';
+    ctx.fillStyle = '#0005'; // เงา
     ctx.beginPath(); ctx.ellipse(x, this.h * GROUND_Y + 22, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
-    // ออร่า Power (ยิ่ง Power สูงยิ่งสว่าง) / Power x2 = ทอง
-    if (this.x2 || this.power >= 4) {
-      ctx.fillStyle = this.x2 ? 'rgba(255,212,0,.28)' : `rgba(53,224,255,${0.08 * (this.power - 2)})`;
-      ctx.beginPath(); ctx.ellipse(x, hipY - 8, 30, 46, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 7;
-    const limb = (ax: number, ay: number, angle: number, len: number, color: string) => {
-      ctx.strokeStyle = color;
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + Math.sin(angle) * len, ay + Math.cos(angle) * len); ctx.stroke();
-    };
-    limb(x, hipY, -s * 0.9, 34, '#e0a070'); // ขาหลัง
-    limb(x, shoulderY + 4, s * 1.1, 24, '#e0a070'); // แขนหลัง
-    ctx.strokeStyle = this.x2 ? '#ffb800' : '#ff4d6d'; ctx.lineWidth = 12;
-    ctx.beginPath(); ctx.moveTo(x, hipY); ctx.lineTo(x + 5, shoulderY); ctx.stroke(); // ลำตัวโน้มไปข้างหน้า
-    ctx.lineWidth = 7;
-    limb(x, hipY, s * 0.9, 34, '#ffc58f'); // ขาหน้า
-    limb(x + 4, shoulderY + 4, -s * 1.1, 24, '#ffc58f'); // แขนหน้า
-    ctx.fillStyle = '#ffc58f';
-    ctx.beginPath(); ctx.arc(x + 8, shoulderY - 12, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#1f2440'; ctx.fillRect(x - 1, shoulderY - 24, 20, 5); // คาดผม
-    ctx.restore();
+    drawRunner(ctx, x, footY, this.avatar, {
+      phase: this.phase, swing: Math.min(1, 0.2 + this.speed / 5), x2: this.x2, aura: Math.max(0, (this.power - 3) / 2),
+    });
   }
 
   dispose() {

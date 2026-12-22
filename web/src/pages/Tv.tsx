@@ -3,6 +3,7 @@ import Qr from '../Qr';
 import { fmt, fmtTime } from '../api';
 import { fmtRace, raceNowOf, useNow, useRaidStatus, type PodiumEntry, type RaceEvent } from '../useRaidStatus';
 import { GameAudio } from '../audio';
+import { avatarImage } from '../avatar';
 
 // จอทีวีเล่นเพลงหลัก (ต่อลำโพงโถงกลาง) ถ้าเบราว์เซอร์ไม่ให้เล่นเอง จะมีปุ่ม "แตะเพื่อเปิดเสียง" ครั้งเดียว
 // หรือเปิด Chrome แบบ kiosk ด้วย --autoplay-policy=no-user-gesture-required
@@ -93,7 +94,7 @@ export default function Tv() {
                     <span className="name">{t.name}<small className={`pw ${t.x2 ? 'x2' : ''}`} title="Power Level">{t.x2 ? '⚡×2' : ''} {'▮'.repeat(t.power)}{'▯'.repeat(Math.max(0, 5 - t.power))}</small></span>
                     <div className="lane-track">
                       <div className="lane-fill" style={{ width: `${pct}%` }} />
-                      <span className="lane-runner" style={{ left: `${pct}%` }}>{t.finishMs != null ? '🏁' : '🏃'}</span>
+                      <span className="lane-runner" style={{ left: `${pct}%` }}>{t.finishMs != null ? '🏁' : <img src={avatarImage(t.avatar ?? '')} alt="" />}</span>
                     </div>
                     <span className="dist">{t.finishMs != null ? fmtRace(t.finishMs) : `${t.distanceM.toFixed(1)} ม.`}</span>
                   </div>

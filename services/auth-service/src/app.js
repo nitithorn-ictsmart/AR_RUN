@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const {
   createApp, finalize, listen, db, getStore, config, keys: K, signToken, requireAuth,
-  verifyPassword, strField, HttpError, log,
+  verifyPassword, strField, HttpError, log, AVATAR_RE, DEFAULT_AVATAR,
 } = require('@ar-raid/shared');
 
 const MAX_FAILS = 10;
@@ -54,6 +54,9 @@ function buildApp() {
       throw new HttpError(400, 'invalid_name', `ชื่อต้องยาว 2–${NAME_MAX} ตัว ใช้ได้เฉพาะตัวอักษร ตัวเลข ช่องว่าง และ . _ -`);
     }
     const deviceKey = strField(req.body?.deviceKey, 'deviceKey', { min: 16, max: 128 });
+    // ตัวละคร: ไม่ส่ง = ค่าเริ่มต้น, ส่งผิดรูปแบบ = 400 (เปลี่ยนตัวละครทีหลังได้ด้วยการ /join ซ้ำด้วยชื่อและเครื่องเดิม)
+    const avatar = req.body?.avatar ?? DEFAULT_AVATAR;
+    if (typeof avatar !== 'string' || !AVATAR_RE.test(avatar)) throw new HttpError(400, 'invalid_avatar', 'ตัวละครไม่ถูกต้อง');
     const device = crypto.createHash('sha256').update(deviceKey).digest('hex');
     const store = getStore();
     const nameKey = K.playerName(name.toLowerCase());
@@ -73,8 +76,8 @@ function buildApp() {
         throw new HttpError(409, 'name_taken', 'ชื่อนี้มีคนใช้แล้ว กรุณาใช้ชื่ออื่น');
       }
     }
-    const player = { id, employee_code: `P${id}`, display_name: name, department: null, role: 'player' };
-    res.json({ token: signToken(player), user: { id, code: player.employee_code, name, department: null, role: 'player' } });
+    const player = { id, employee_code: `P${id}`, display_name: name, department: null, role: 'player', avatar };
+    res.json({ token: signToken(player), user: { id, code: player.employee_code, name, department: null, role: 'player', avatar } });
   });
 
   app.get('/api/auth/me', requireAuth(), (req, res) => res.json({ user: req.user }));

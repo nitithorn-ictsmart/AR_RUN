@@ -47,7 +47,7 @@ async function main() {
   const admin = r.body.token;
   const run = Date.now().toString(36);
   const dev = (n) => `smoke-device-${run}-${n}`.padEnd(20, 'x');
-  const join = async (name, device) => (await call('auth', '/api/auth/join', { method: 'POST', body: { name, deviceKey: device } }));
+  const join = async (name, device, avatar) => (await call('auth', '/api/auth/join', { method: 'POST', body: { name, deviceKey: device, avatar } }));
   const login = async (n) => (await join(`Smoke P${n} ${run}`, dev(n))).body.token;
   r = await join(`Smoke P1 ${run}`, dev(1));
   ok(r.status === 200 && r.body.user.role === 'player' && r.body.user.id >= 1000000, 'ผู้เล่นเข้าด้วยชื่อ');
@@ -57,6 +57,9 @@ async function main() {
   ok(r.status === 409 && r.body.error === 'name_taken', 'ชื่อซ้ำกับคนอื่น (ไม่สนตัวพิมพ์/ช่องว่าง) เข้าไม่ได้');
   r = await join('<script>', dev(3));
   ok(r.status === 400, 'ชื่อมีสัญลักษณ์แปลกไม่ได้');
+  ok((await call('auth', '/api/auth/me', { token: p1 })).body.user?.avatar === '0-0-0', 'ไม่เลือกตัวละคร = ค่าเริ่มต้น');
+  r = await join(`Smoke P2 ${run}`, dev(2), '9-9-9');
+  ok(r.status === 400 && r.body.error === 'invalid_avatar', 'ตัวละครผิดรูปแบบเข้าไม่ได้');
   r = await call('admin', '/api/admin/bosses', { token: p1 });
   ok(r.status === 403, 'player เข้า admin ไม่ได้');
 
@@ -181,11 +184,17 @@ async function main() {
   const want2 = Math.round(5 * G.tapCm * Math.min(G.maxSpeedMult, mult(expectPower) * G.powerX2Mult));
   ok(r.status === 200 && r.body.gainedCm === want2 && r.body.buffUntil > Date.now(), `วิ่ง 5 ครั้งตอน Power x2 = ${r.body.gainedCm} ซม. (คาดไว้ ${want2})`);
   nonce = r.body.nonce;
-  const p2 = await login(2);
+  r = await join(`Smoke P2 ${run}`, dev(2), '2-5-3');
+  ok(r.status === 200 && r.body.user.avatar === '2-5-3', 'เลือกตัวละครตอนเข้าเล่น');
+  const p2 = r.body.token;
+  const p2Id = r.body.user.id;
   let s2 = await call('attack', '/api/attack/session', { method: 'POST', token: p2 });
   let n2 = s2.body.nonce;
   r = await call('attack', '/api/attack/tap', { method: 'POST', token: p2, body: { nonce: n2, taps: 5 } });
   ok(r.status === 200 && r.body.gainedCm === 5 * G.tapCm && r.body.rank === 2, `Power x2 ไม่ส่งผลกับคนอื่น และคนที่ 2 อยู่อันดับ ${r.body.rank}`);
+  const near1 = r.body.nearby?.find((x) => x.id === p1Id);
+  ok(near1 && near1.avatar === '0-0-0' && near1.name === `Smoke P1 ${run}` && near1.distanceCm > r.body.distanceCm
+    && !r.body.nearby.some((x) => x.id === p2Id), 'tap ส่งนักวิ่งที่อยู่ใกล้ (ระยะ ตัวละคร ชื่อ) ไม่รวมตัวเอง');
   n2 = r.body.nonce;
   // Power x2 หมดอายุเอง (TTL ใน Redis)
   await sleep(G.powerX2Sec * 1000 + 300);
@@ -238,6 +247,7 @@ async function main() {
   const snap = lastSnap();
   ok(snap?.top[0]?.empId === p1Id && snap.top[0].finishMs > 0 && snap.top[1].finishMs > 0 && snap.top[2].finishMs === null,
     'snapshot จอทีวี: Top เรียงคนถึงเส้นชัยก่อน แล้วตามด้วยระยะ');
+  ok(snap?.top.some((t) => t.avatar === '2-5-3') && snap.top.every((t) => /^\d-\d-\d$/.test(t.avatar)), 'snapshot จอทีวีมีตัวละครของทุกคน');
   ok(snap?.players === 3 && snap.finishers === 2 && snap.spread.reduce((a, b) => a + b, 0) === 3 && snap.spread.at(-1) === 2,
     `snapshot: ${snap?.players} คน, ถึงแล้ว ${snap?.finishers}, กระจาย [${snap?.spread}]`);
   ok(events.filter((e) => e.type === 'finish').map((e) => e.rank).join() === '1,2', 'TV ได้ event finish ตามลำดับ');

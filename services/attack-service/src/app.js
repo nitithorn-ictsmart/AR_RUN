@@ -11,7 +11,7 @@
 const crypto = require('node:crypto');
 const {
   createApp, finalize, listen, db, getStore, keys: K, raid: R, race, requireAuth,
-  intField, HttpError, config, log, SKILLS,
+  intField, HttpError, config, log, SKILLS, normalizeAvatar,
 } = require('@ar-raid/shared');
 
 const G = config.game;
@@ -92,7 +92,7 @@ async function rankOf(raidId, empId, finished) {
   return r === null ? null : Number(r) + 1;
 }
 
-// คำตอบของ tap.lua: { 'ok', accTaps, accJumps, gained, distanceCm, power, buffUntil, finishMs, newFinish, rank, finishers, items, flags, bottles, mult×100 }
+// คำตอบของ tap.lua: { 'ok', accTaps, accJumps, gained, distanceCm, power, buffUntil, finishMs, newFinish, rank, finishers, items, flags, bottles, mult×100, near }
 function parseTap(r) {
   const items = r[11] ? String(r[11]).split(',').map((s) => {
     const [id, ok, a, b] = s.split('|');
@@ -107,6 +107,11 @@ function parseTap(r) {
     buffUntil: Number(r[6]), finishMs: Number(r[7]) >= 0 ? Number(r[7]) : null, newFinish: Number(r[8]) === 1,
     rank: Number(r[9]) || null, finishers: Number(r[10]), items, flags: r[12] ? String(r[12]).split(',') : [], bottles,
     mult: Number(r[14]) / 100,
+    // นักวิ่งที่อยู่ใกล้ "id|ซม.|ตัวละคร|ชื่อ" (ชื่อไม่มี | หรือ , ตาม NAME_RE)
+    nearby: r[15] ? String(r[15]).split(',').map((s) => {
+      const [nid, cm, avatar, ...name] = s.split('|');
+      return { id: Number(nid), distanceCm: Number(cm), avatar: normalizeAvatar(avatar), name: name.join('|') || `#${nid}` };
+    }) : [],
   };
 }
 
@@ -119,6 +124,7 @@ function buildApp() {
     const id = req.user.id;
     const pKey = K.player(raid.raidId, id);
     await store.hSet(K.names(raid.raidId), id, req.user.name);
+    await store.hSet(K.avatars(raid.raidId), id, req.user.avatar);
     const [powerRaw] = await store.hmGet(pKey, ['power']);
     if (powerRaw === null) await store.hSet(pKey, 'power', String(G.powerStart));
     await store.hDel(pKey, 'last'); // เริ่มนับเพดานกดใหม่จากตอนนี้
@@ -170,7 +176,7 @@ function buildApp() {
     const nextNonce = newNonce();
     const raw = await getStore().runLua('tap', [
       K.nonce(raid.raidId, id), K.player(raid.raidId, id), K.buff(raid.raidId, id), K.bottles(raid.raidId),
-      K.got(raid.raidId, id), K.dist(raid.raidId), K.finish(raid.raidId),
+      K.got(raid.raidId, id), K.dist(raid.raidId), K.finish(raid.raidId), K.names(raid.raidId), K.avatars(raid.raidId),
     ], [
       nonce, nextNonce, G.nonceTtlSec, now, nowRace, taps, jumps, raid.trackM * 100, G.stateTtlSec,
       G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
@@ -211,7 +217,7 @@ function buildApp() {
       gainedCm: r.gained, distanceCm: r.distanceCm, power: r.power, mult: r.mult,
       buffUntil: r.buffUntil > now ? r.buffUntil : 0, items: r.items,
       finished: r.finishMs !== null, finishMs: r.finishMs, rank: r.rank,
-      serverNow: now, raceMs: nowRace, bottles: r.bottles,
+      serverNow: now, raceMs: nowRace, bottles: r.bottles, nearby: r.nearby,
     });
   });
 
