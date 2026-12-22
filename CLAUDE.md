@@ -7,14 +7,16 @@
 ## เอกสารอ้างอิง (Source of truth)
 
 ถ้าโค้ดกับเอกสารไม่ตรงกัน ให้ยึดเอกสาร (ยกเว้นข้อที่ตัดสินใจแล้วด้านล่างซึ่งแก้ในเอกสารแล้ว)
-- `Dev Design and Scope/ar_monster_raid_technical_blueprint_ubuntu_nginx_pm2_edition.html`: Blueprint v2.0 (ข้อ 1–9) กติกา, ค่าสมดุล, สถาปัตยกรรม, API, Redis/DB, ความปลอดภัย, VM, แผนงาน R0–R5
-- `Dev Design and Scope/AR Monster Raid Flowcharts.html`: flow การเล่น, สถาปัตยกรรม, deploy, backup
+- `Dev Design and Scope/ar_monster_run_technical_blueprint_ubuntu_nginx_pm2_edition.html`: Blueprint v2.0 (ข้อ 1–9) กติกา, ค่าสมดุล, สถาปัตยกรรม, API, Redis/DB, ความปลอดภัย, VM, แผนงาน R0–R5
+- `Dev Design and Scope/AR Monster Run Flowcharts.html`: flow การเล่น, สถาปัตยกรรม, deploy, backup
+- `Dev Design and Scope/AR Monster Run UX-UI.html`: UX/UI (หลักการ, หน้าจอ, token, คอมโพเนนต์, feedback, ฉาก 3D) ภาพฉาก 3D เป็นภาพจริงจากตัววาด (base64 ในไฟล์) ถ้าแก้ฉากให้ถ่ายภาพใหม่
+- `Dev Design and Scope/AR Monster Run Manual.html`: คู่มือใช้งานสำหรับทีมจัดงาน (ผู้ดูแล, ตั้งจอทีวี, วิธีเล่น, สรุปผล, แก้ปัญหา) ไม่มีรหัส/key ในไฟล์ ถ้าแก้ UI หรือกติกาให้แก้คู่มือนี้ด้วย
 
 ## กติกา (สรุป, ค่าทั้งหมดปรับใน `.env` ดู `.env.example`)
 - สนาม 200 ม. เวลา 120 วินาที (ตั้งต่อสนามใน /admin) จบเมื่อถึงเส้นชัยครบ `FINISHERS_TO_END`=10 คน หรือหมดเวลา อันดับ = เวลาถึงเส้นชัย แล้วตามด้วยระยะ
 - ปุ่มวิ่ง 0.3 ม./ครั้ง, ปุ่มกระโดด 0.4 ม./ครั้ง รวมสองปุ่มไม่เกิน 10 ครั้ง/วินาที กระโดดไม่เกิน 3 ครั้ง/วินาที (ส่วนเกินนับเป็นก้าววิ่ง) ไม่เกิน 30 ครั้ง/request เพดานเป็นแบบ floor + ยกเศษเวลาไปชุดถัดไป
 - Power Level 0–5 เริ่ม 3 ตัวคูณความเร็ว = max(0.1, 1 + (level − 3) × 0.2) ขวดน้ำ +1, ขวดเปล่า −1, ขวดเบียร์ −2
-- ขวดไหลเข้าจากขวา **เร็วกว่าฉากหลัง 2 เท่า** ตลอดรอบ (ความหมายของ "×2" ในสเปก) เวลาไหลถึงตัว `BOTTLE_TRAVEL_MS` ระยะห่างเฉลี่ย `BOTTLE_GAP_MS` (ตั้งต่อสนามได้ `bottle_gap_ms`) สัดส่วน `BOTTLE_MIX`=50/30/20 ตารางขวดสุ่มครั้งเดียวตอนเริ่มรอบ (ทุกคนเจอชุดเดียวกัน) client ได้เห็นล่วงหน้าแค่ `lookahead`
+- ขวดโผล่ที่ขอบฟ้าของฉาก 3D (ไกล 36 ม.) แล้ววิ่งเข้าหานักวิ่ง **เร็วกว่าฉากหลังอย่างน้อย 2 เท่า** ตลอดรอบ (ความหมายของ "×2" ในสเปก: 36 ม. ใน 2 วินาที = 18 ม./วินาที เทียบนักวิ่ง 2–7 ม./วินาที เดิมไหลจากขวาในฉาก 2D) เวลาไหลถึงตัว `BOTTLE_TRAVEL_MS` ระยะห่างเฉลี่ย `BOTTLE_GAP_MS` (ตั้งต่อสนามได้ `bottle_gap_ms`) สัดส่วน `BOTTLE_MIX`=50/30/20 ตารางขวดสุ่มครั้งเดียวตอนเริ่มรอบ (ทุกคนเจอชุดเดียวกัน) client ได้เห็นล่วงหน้าแค่ `lookahead`
 - ควิซ: ตอบถูก = ชาร์จ `power` 1 ครั้ง → ใช้แล้วได้ Power ×2 นาน 8 วินาที (ตัวคูณรวมไม่เกิน 3)
 - กันโกง (cheat_flags): `tap_rate_exceeded`, `cap_sustained` (ชนเพดาน 20 ชุดติด), `bad_nonce`, `bottle_before_visible`, `perfect_bottles` (เก็บน้ำติด 25 ใบ เฉลี่ยตอบสนอง < 150 ms), `t_backwards`, `skill_without_charge`
 
@@ -97,8 +99,9 @@
 services/shared/src/   config, keys (Redis key ที่เดียว), store (redis + in-memory), race.js (นาฬิกาแข่ง, ตารางขวด, Power, อันดับ),
                        raid.js (สถานะรอบ, endRaid), lua/tap.lua, lua-dev.js (fengari), skills.js, avatar.js, db, jwt, logger
 services/{auth,boss,attack,raid-status,admin}-service/src/app.js
-web/src/               pages/{Login,Play,Tv,Admin}.tsx, ar/RunStage.ts (Canvas 2D: กล้องหรือฉากหลัง + ลู่ + ขวด + นักวิ่ง + เงาคนใกล้ ๆ),
-                       avatar.ts (วาดตัวละคร ตัวเลือกต้องตรงกับ avatar.js),
+web/src/               pages/{Login,Play,Tv,Admin}.tsx, ar/RunStage.ts (มือถือ: 3D หลอกตาด้วย Canvas 2D มองจากหลังนักวิ่ง ลู่ 3 ช่อง ขวด เงาคนใกล้ ๆ),
+                       ar/TvStage.ts (ทีวี: ลู่ Top 10 แบบ 3D มองเฉียง อันดับ 1 ลู่หน้าสุด),
+                       avatar.ts (วาดตัวละครมุมข้าง `drawRunner` + มุมหลัง `drawRunnerBack` ตัวเลือกต้องตรงกับ avatar.js),
                        runClient.ts (nonce chain, รวมการกดส่งทุก sendEveryMs, ทำนาย/ไล่ระยะที่แสดง), useRaidStatus.ts, audio.ts, Qr.tsx
 web/public/assets/audio  เสียง CC0 (ดู LICENSE.md)
 db/                    create-run-db.sql, schema.sql (รันซ้ำได้), seed.sql (สนาม + ควิซ), seed-dev.sql (ข้อมูลปลอม dev)
@@ -109,7 +112,7 @@ tests/smoke.js         ทดสอบ API ครบ flow (~70 ข้อ รว�
 tests/load/raid-load.js  N คนวิ่ง + แตะขวด + bot, ตรวจระยะตรงกัน 3 แหล่ง (client / Redis / damage_logs)
 ```
 
-ตัด three.js / MindAR / โหมดสแกนป้าย / ไฟล์ `.mind` `.glb` ออกแล้ว (ฉากเป็น Canvas 2D) ข้อห้ามอัปเกรด three ของเกมเดิมจึงไม่เกี่ยวแล้ว (field `model_url`/`mind_url` ยังอยู่ใน DB แต่ไม่ได้ใช้)
+ตัด three.js / MindAR / โหมดสแกนป้าย / ไฟล์ `.mind` `.glb` ออกแล้ว (ฉากเป็น 3D หลอกตาด้วย Canvas 2D ไม่ใช้ไลบรารี 3D ตั้งใจเพื่อให้มือถือรุ่นเก่าไม่หนืด) ข้อห้ามอัปเกรด three ของเกมเดิมจึงไม่เกี่ยวแล้ว (field `model_url`/`mind_url` ยังอยู่ใน DB แต่ไม่ได้ใช้)
 
 ## เครื่อง Dev (Windows, ไม่มี Redis/Docker/WSL)
 - Node 26 บนเครื่อง แต่ production ใช้ **Node 22** ห้ามใช้ API ที่มีเฉพาะ Node 26
@@ -132,6 +135,7 @@ tests/load/raid-load.js  N คนวิ่ง + แตะขวด + bot, ตร
 - ก่อน deploy ให้เช็กว่ามีรอบแข่งอยู่ไหม: `ssh toshiba-vm 'redis-cli GET run:raid:current'` (reload PM2 ไม่ทำให้ state หาย เพราะ state อยู่ใน Redis แต่ผู้เล่นจะสะดุดสั้น ๆ)
 - [x] **ตรวจโค้ดทั้งระบบ** (22 ธ.ค., commit `5646fe6`, deploy + push แล้ว) 3 ข้อผ่าน: ไม่มี secret/URL ในโค้ด (ทุกค่ามาจาก `.env`, web เรียก `/api` แบบ relative, `.env` ไม่เคยเข้า git history) | โค้ดเรียบง่าย (ทุก route มีคนใช้, ลบ `clampPower`/`powerMult`/web `SKILLS` ที่ไม่ได้ใช้) | กันรั่ว (ไม่มี `.map` บนเว็บจริง, `/.env` `/.git` ได้แค่หน้า SPA, 5xx ไม่ส่ง stack, CORS ปฏิเสธโดเมนอื่น, SQL parameterized, scrypt + timingSafeEqual, `/api/admin` ต้องเป็น admin ทุกเส้น, `.env` บน VM 600, backup 700) ข้อยกเว้นที่ยอมรับ: IP `.100` ใน `infra/nginx/ar-run` (Nginx อ่าน `.env` ไม่ได้, ไม่ใช่ความลับ)
 - [x] **แก้อาการดูไม่เรียลไทม์** (22 ธ.ค., commit `e5b3a65`, deploy + push แล้ว) สาเหตุ: มือถือรวมการกดส่งทุก `TAP_SEND_EVERY_MS`=1000 → (1) มือถือ: ตำแหน่งเราบนจอเป็นค่าทำนาย (นำหน้า Server) แต่ของคนอื่นเป็นค่า Server (ช้ากว่า) คนวิ่งเท่ากันจึงเห็นอีกฝ่ายตามหลัง 2–4 ม. เสมอ แก้: `RunStage.setNearby(list, myServerCm)` วางเงาตาม "ระยะห่างตามค่าใน Server" (คนอื่น − เรา จากคำตอบ /tap เดียวกัน) แล้ววาดเทียบตำแหน่งบนจอ (2) ทีวี: ระยะขยับทีละ 1 วินาทีแต่ transition 0.3 วินาที → กระตุก แก้: `.lane-fill` / `.lane-runner` transition 1s linear ⏳ ยังไม่ได้ยืนยันกับมือถือจริง 2 เครื่อง | ถ้ายังช้า: ลด `TAP_SEND_EVERY_MS` เป็น 500 ใน `.env` บน VM ได้ แต่ request เพิ่มเท่าตัว (ควร load test ก่อน)
+- [x] **ฉาก 3D หลอกตา (แบบ B)** (22 ธ.ค., ยังไม่ commit/deploy ตอนเขียน) มือถือ: กล้องอยู่หลังนักวิ่ง ย่อของตามระยะ `s = CAM_M/(CAM_M+d)` ลู่ 3 ช่อง ขวดเลือกช่องจาก id เงาคนอื่นช่องซ้าย/ขวา ต้นไม้/ตึก/เสาไฟข้างทาง ซุ้มเส้นชัย | ทีวี: สนามมองเฉียง 10 ลู่ อันดับ 1 ลู่หน้าสุด แซงแล้วย้ายลู่ ชื่อ/Power ซ้าย ระยะ/เวลาขวา (แทนลู่ DOM เดิม) | API ของ RunStage เหมือนเดิม Play.tsx ไม่ต้องแก้ ฝั่ง server ไม่แก้ | ทดสอบ: tsc + build ผ่าน, ภาพจาก headless Chrome ด้วยข้อมูลตัวอย่าง ⏳ ยังไม่ได้วัดความลื่นบนมือถือรุ่นเก่า/ทีวีจริง และยังไม่ได้ลองโหมดกล้องบนเครื่องจริง | คนที่ตามหลังเกิน ~3 ม. อยู่หลังกล้อง (เห็นใน minimap)
 - ⚠️ **ข้อแนะนำค้าง**: `.env` ของ dev ต่อ `ar_run` ด้วย `postgres` (superuser ของทั้งเครื่อง .99 ซึ่งมี DB ระบบอื่นด้วย) ควรให้เจ้าของรหัส postgres สร้าง role แยกที่ DELETE ได้เฉพาะตารางของ `ar_run` ไว้ใช้ล้างข้อมูลแทน
 - ⏳ งานเนื้อหา: แก้ควิซให้เป็นเรื่องของบริษัทจริง, ปรับค่าสมดุลหลังซ้อม 50–100 คน
 - Git: `origin` = https://github.com/nitithorn-ictsmart/AR_RUN.git (branch main) | remote `old-raid` = repo ของเกมเดิม **ห้าม push ไป old-raid**

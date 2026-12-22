@@ -104,6 +104,89 @@ function drawHat(ctx: CanvasRenderingContext2D, hat: number, hx: number, hy: num
   }
 }
 
+const HAIR = '#1f2440';
+
+/** วาดนักวิ่งมองจากด้านหลัง (ฉาก 3D บนมือถือ: กล้องอยู่หลังนักวิ่ง) เท้าอยู่ที่ (x, footY) สูงราว 100 px ที่ scale 1 */
+export function drawRunnerBack(ctx: CanvasRenderingContext2D, x: number, footY: number, avatar: string, pose: RunnerPose) {
+  const a = parseAvatar(avatar);
+  const skin = SKINS[a.skin], shirt = SHIRTS[a.shirt];
+  const sway = Math.sin(pose.phase) * 2 * pose.swing; // ลำตัวโยกซ้ายขวาตามจังหวะก้าว
+  const hipY = footY - 36, shoulderY = hipY - 30;
+  const hx = x + sway, hy = shoulderY - 12;
+  ctx.save();
+  if (pose.x2 || (pose.aura ?? 0) > 0) {
+    ctx.fillStyle = pose.x2 ? 'rgba(255,212,0,.28)' : `rgba(53,224,255,${0.24 * (pose.aura ?? 0)})`;
+    ctx.beginPath(); ctx.ellipse(x, hipY - 10, 34, 50, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.lineCap = 'round';
+  // ขา: ข้างที่ก้าวไปข้างหน้าดูสั้นลงและเท้ายกขึ้น (มองจากด้านหลัง)
+  for (const side of [-1, 1]) {
+    const fwd = Math.max(0, Math.sin(pose.phase + (side > 0 ? Math.PI : 0))) * pose.swing;
+    const fx = x + side * 7, fy = footY - fwd * 14;
+    ctx.strokeStyle = '#2a2f55'; ctx.lineWidth = 9; // กางเกงขาสั้น
+    ctx.beginPath(); ctx.moveTo(x + side * 6 + sway * 0.5, hipY); ctx.lineTo(x + side * 6.5, hipY + 12); ctx.stroke();
+    ctx.strokeStyle = skin; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(x + side * 6.5, hipY + 10); ctx.lineTo(fx, fy - 4); ctx.stroke();
+    ctx.fillStyle = '#f2f2f2'; // รองเท้า (เห็นพื้นรองเท้าตอนยกเท้า)
+    ctx.beginPath(); ctx.ellipse(fx, fy - 2, 5, 3 + fwd * 2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // แขน: แกว่งสลับกับขา
+  for (const side of [-1, 1]) {
+    const up = Math.sin(pose.phase + (side > 0 ? 0 : Math.PI)) * pose.swing;
+    ctx.strokeStyle = shade(skin); ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(hx + side * 11, shoulderY + 4); ctx.lineTo(hx + side * 16, shoulderY + 20 - up * 9); ctx.stroke();
+  }
+  // ลำตัว (เสื้อ)
+  ctx.fillStyle = shirt;
+  ctx.beginPath();
+  ctx.moveTo(x - 11, hipY + 2); ctx.lineTo(hx - 13, shoulderY + 6); ctx.quadraticCurveTo(hx - 13, shoulderY, hx - 7, shoulderY);
+  ctx.lineTo(hx + 7, shoulderY); ctx.quadraticCurveTo(hx + 13, shoulderY, hx + 13, shoulderY + 6); ctx.lineTo(x + 11, hipY + 2);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffffff30'; ctx.fillRect(hx - 1, shoulderY + 4, 2, hipY - shoulderY - 4); // ตะเข็บกลางหลัง
+  // ศีรษะ: จากด้านหลังเห็นผมเป็นส่วนใหญ่ + หูสองข้าง
+  ctx.fillStyle = skin;
+  ctx.fillRect(hx - 3, shoulderY - 4, 6, 5); // คอ
+  ctx.beginPath(); ctx.arc(hx - 10, hy + 1, 2.5, 0, Math.PI * 2); ctx.arc(hx + 10, hy + 1, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = HAIR;
+  ctx.beginPath(); ctx.arc(hx, hy, 10, 0, Math.PI * 2); ctx.fill();
+  drawHatBack(ctx, a.hat, hx, hy, shirt);
+  ctx.restore();
+}
+
+function drawHatBack(ctx: CanvasRenderingContext2D, hat: number, hx: number, hy: number, shirt: string) {
+  switch (hat) {
+    case 1: // แก๊ป: ทรงโดม + ช่องสายรัดด้านหลัง
+      ctx.fillStyle = shirt; ctx.beginPath(); ctx.arc(hx, hy - 1, 10.5, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = HAIR; ctx.fillRect(hx - 3, hy - 3, 6, 2.5);
+      break;
+    case 2: // ไหมพรม: โดมสูง + ขอบพับ + ปอม
+      ctx.fillStyle = shirt; ctx.beginPath(); ctx.arc(hx, hy - 1, 11, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#ffffffdd'; ctx.fillRect(hx - 11, hy - 3, 22, 4);
+      ctx.beginPath(); ctx.arc(hx, hy - 13, 4, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 3: // หูแมว
+      ctx.fillStyle = HAIR;
+      for (const dx of [-7, 7]) {
+        ctx.beginPath(); ctx.moveTo(hx + dx - 5, hy - 6); ctx.lineTo(hx + dx, hy - 17); ctx.lineTo(hx + dx + 5, hy - 6); ctx.fill();
+      }
+      break;
+    case 4: // มงกุฎ
+      ctx.fillStyle = '#ffcc33';
+      ctx.beginPath();
+      ctx.moveTo(hx - 9, hy - 7); ctx.lineTo(hx - 9, hy - 18); ctx.lineTo(hx - 4.5, hy - 12); ctx.lineTo(hx, hy - 20);
+      ctx.lineTo(hx + 4.5, hy - 12); ctx.lineTo(hx + 9, hy - 18); ctx.lineTo(hx + 9, hy - 7); ctx.closePath(); ctx.fill();
+      break;
+    case 5: // ผมฟู
+      ctx.fillStyle = HAIR;
+      for (const [dx, dy] of [[-8, -4], [-4, -10], [4, -10], [8, -4], [-10, 3], [10, 3], [0, -6]]) {
+        ctx.beginPath(); ctx.arc(hx + dx, hy + dy, 5.5, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    default: // คาดผม
+      ctx.fillStyle = shirt; ctx.fillRect(hx - 10, hy - 5, 20, 4);
+  }
+}
+
 // รูปนิ่ง (ใช้กับ <img>) แคชไว้ต่อตัวละคร: จอทีวีวาดซ้ำทุก 250 ms ไม่ต้องสร้างใหม่
 const imgCache = new Map<string, string>();
 export function avatarImage(avatar: string): string {

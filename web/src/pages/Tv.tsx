@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Qr from '../Qr';
 import { fmt, fmtTime } from '../api';
-import { fmtRace, raceNowOf, useNow, useRaidStatus, type PodiumEntry, type RaceEvent } from '../useRaidStatus';
+import { fmtRace, raceNowOf, useNow, useRaidStatus, type PodiumEntry, type RaceEvent, type TopEntry } from '../useRaidStatus';
 import { GameAudio } from '../audio';
-import { avatarImage } from '../avatar';
+import { TvStage } from '../ar/TvStage';
 
 // จอทีวีเล่นเพลงหลัก (ต่อลำโพงโถงกลาง) ถ้าเบราว์เซอร์ไม่ให้เล่นเอง จะมีปุ่ม "แตะเพื่อเปิดเสียง" ครั้งเดียว
 // หรือเปิด Chrome แบบ kiosk ด้วย --autoplay-policy=no-user-gesture-required
@@ -86,21 +86,8 @@ export default function Tv() {
           )}
           <main className="tv-main">
             <section className="tv-top tv-lanes">
-              {top.map((t) => {
-                const pct = Math.min(100, (t.distanceM / trackM) * 100);
-                return (
-                  <div key={t.empId} className={`lane r${t.rank} ${t.finishMs != null ? 'done' : ''}`}>
-                    <span className="rank">{MEDAL[t.rank - 1] ?? t.rank}</span>
-                    <span className="name">{t.name}<small className={`pw ${t.x2 ? 'x2' : ''}`} title="Power Level">{t.x2 ? '⚡×2' : ''} {'▮'.repeat(t.power)}{'▯'.repeat(Math.max(0, 5 - t.power))}</small></span>
-                    <div className="lane-track">
-                      <div className="lane-fill" style={{ width: `${pct}%` }} />
-                      <span className="lane-runner" style={{ left: `${pct}%` }}>{t.finishMs != null ? '🏁' : <img src={avatarImage(t.avatar ?? '')} alt="" />}</span>
-                    </div>
-                    <span className="dist">{t.finishMs != null ? fmtRace(t.finishMs) : `${t.distanceM.toFixed(1)} ม.`}</span>
-                  </div>
-                );
-              })}
-              {!top.length && <p className="muted">ยังไม่มีใครลงสนาม มาเป็นคนแรก!</p>}
+              <TvTrack top={top} trackM={trackM} />
+              {!top.length && <p className="muted tv-empty">ยังไม่มีใครลงสนาม มาเป็นคนแรก!</p>}
             </section>
             <section className="tv-side">
               <div className="tv-stats">
@@ -150,4 +137,17 @@ export default function Tv() {
       )}
     </div>
   );
+}
+
+// ลู่ Top 10 แบบ 3D (วาดด้วย Canvas ใน ar/TvStage.ts)
+function TvTrack({ top, trackM }: { top: TopEntry[]; trackM: number }) {
+  const el = useRef<HTMLDivElement>(null);
+  const stage = useRef<TvStage | null>(null);
+  useEffect(() => {
+    const s = new TvStage(el.current!);
+    stage.current = s;
+    return () => { s.dispose(); stage.current = null; };
+  }, []);
+  useEffect(() => { stage.current?.setTop(top, trackM); }, [top, trackM]);
+  return <div ref={el} className="tv-stage" />;
 }

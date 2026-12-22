@@ -57,7 +57,6 @@ textarea { min-height: 4em; resize: vertical; }
 .swatches.hats button.on { background: #35e0ff33; }
 .login .avatar-pick .btn { width: auto; margin: 0; }
 .lobby-avatar { display: block; width: 72px; height: 90px; margin: 0 auto .3em; }
-.lane-runner img { height: 5.4vh; display: block; }
 .logo { font-size: 3.5em; }
 .dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: #c44; vertical-align: middle; }
 .dot.ok { background: var(--ok); }
@@ -252,18 +251,9 @@ hr { border: 0; border-top: 1px solid #ffffff15; margin: 1em 0; }
 
 /* ---------- เกมแข่งวิ่ง (ทีวี) ---------- */
 .tv-head h1 small { font-size: .5em; }
-.tv-lanes { display: flex; flex-direction: column; gap: 1.2vh; overflow: hidden; }
-.lane { display: grid; grid-template-columns: 5vh 14vw 1fr 9vw; gap: 1.2vw; align-items: center; font-size: 3vh; }
-.lane .rank { text-align: center; font-weight: 900; }
-.lane .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.lane .dist { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; color: var(--gold); }
-.lane-track { position: relative; height: 4.6vh; border-radius: 2.3vh; background: repeating-linear-gradient(90deg, #b5482f 0 10%, #a33f29 10% 20%); border: 2px solid #ffffff22; overflow: visible; }
-.lane-track::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 1vh; background: repeating-linear-gradient(#fff 0 .8vh, #111 .8vh 1.6vh); }
-/* ระยะของแต่ละคนขยับทีละชุดทุก ~1 วินาที (มือถือรวมการกดส่งทุก TAP_SEND_EVERY_MS) เลื่อน 1 วินาทีให้ดูวิ่งต่อเนื่อง ไม่กระตุก */
-.lane-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2.3vh; background: #3ddc9755; transition: width 1s linear; }
-.lane-runner { position: absolute; top: 50%; transform: translate(-60%, -50%); font-size: 4vh; transition: left 1s linear; }
-.lane.done .lane-fill { background: #ffcc3366; }
-.lane.r1 .name { color: var(--gold); }
+.tv-lanes { position: relative; padding: 0; overflow: hidden; }
+.tv-stage { position: absolute; inset: 0; }
+.tv-empty { position: absolute; inset: auto 0 45% 0; text-align: center; font-size: 3vh; }
 .tv-stats { display: flex; gap: 3vw; }
 .tv-stat { flex-direction: column; gap: 0; }
 .tv-stat b small { font-size: .5em; color: var(--muted); }
@@ -283,6 +273,4 @@ hr { border: 0; border-top: 1px solid #ffffff15; margin: 1em 0; }
 .minimap i.r1 { background: var(--gold); }
 .minimap b { width: 14px; height: 14px; background: var(--ok); border: 2px solid #fff; z-index: 1; }
 .minimap span { position: absolute; right: -2px; top: 50%; transform: translateY(-50%); font-size: 11px; }
-.lane .name small.pw { display: block; font-size: .55em; color: #35e0ff; letter-spacing: -.05em; font-weight: 400; }
-.lane .name small.pw.x2 { color: var(--ult); font-weight: 800; }
 .tv-winner { text-align: center; font-size: 3.6vh; padding: 1vh 2vw; border-radius: 2vh; background: linear-gradient(90deg, #8a6d00, #ffcc33, #8a6d00); color: #1a1200; animation: pulse 1.4s infinite; }
