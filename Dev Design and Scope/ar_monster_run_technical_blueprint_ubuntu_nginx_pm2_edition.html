@@ -182,7 +182,7 @@
                 <p class="txt"><strong>Power Level</strong> = พลังของนักวิ่ง สเกล 0–5 เริ่มที่ 3 เป็นตัวคูณความเร็วพื้นฐาน เก็บใน Redis ต่อผู้เล่นต่อรอบ</p>
 
                 <h3 id="formula" class="sub-h scroll-mt-20">1.2 สูตรและตัวเลขตั้งต้น</h3>
-                <div class="code-wrap"><pre><code>ระยะต่อชุด (ซม.) = (taps × METERS_PER_TAP + jumps × METERS_PER_JUMP + AUTO_RUN_MPS × เวลาที่ผ่านไป (≤ 2 วินาที)) × 100
+                <div class="code-wrap"><pre><code>ระยะต่อชุด (ซม.) = (taps × METERS_PER_TAP + jumps × METERS_PER_JUMP + AUTO_RUN_MPS × เวลาที่ผ่านไป (≤ 5 วินาที = SEND_EVERY × 5)) × 100
                    × powerMult(level) × (Power ×2 ? 2 : 1)          ← คิดแยกเป็นช่วงตามเวลาที่ level/บัฟเปลี่ยน
 เพดาน:            taps + jumps ≤ MAX_TAPS_PER_SEC × วินาทีจริง
                   jumps ≤ MAX_JUMPS_PER_SEC × วินาทีจริง (ส่วนเกินคิดเป็น taps)

@@ -143,8 +143,10 @@ async function main() {
   ar = await call(au, 'a', { nonce: 'a2', now: T0 + 1000, taps: 10, autoCps: 100 });
   ok(Number(ar[3]) === 400, `กดวิ่ง 10 ครั้ง + อัตโนมัติ = ${ar[3]} ซม. (คาดไว้ 400)`);
   ar = await call(au, 'a', { nonce: 'a3', now: T0 + 6000, autoCps: 100 });
-  ok(Number(ar[3]) === 200, `ไม่ส่งนาน 5 วินาที นับอัตโนมัติไม่เกิน 2 วินาที = ${ar[3]} ซม.`);
-  ar = await call(au, 'a', { nonce: 'a4', now: T0 + 7000, autoCps: 0 });
+  ok(Number(ar[3]) === 500, `ไม่ส่งนาน 5 วินาที (เครือข่ายสะดุด) ยังนับอัตโนมัติครบ = ${ar[3]} ซม.`);
+  ar = await call(au, 'a', { nonce: 'a3b', now: T0 + 14000, autoCps: 100 });
+  ok(Number(ar[3]) === 500, `ห่าง 8 วินาที นับไม่เกิน 5 ชุด (5 วินาที) = ${ar[3]} ซม.`);
+  ar = await call(au, 'a', { nonce: 'a4', now: T0 + 15000, autoCps: 0 });
   ok(Number(ar[3]) === 0, 'ปิดวิ่งอัตโนมัติ (0) → ไม่กดไม่ขยับ');
 
   // --- รูปทรงสนาม (แสดงผลอย่างเดียว): ค่าต้องตรงกันทั้ง Server / เว็บ / DB

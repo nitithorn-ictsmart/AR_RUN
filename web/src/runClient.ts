@@ -37,7 +37,6 @@ export interface RunCallbacks {
 
 const MAX_EVENTS = 30; // ตรงกับ attack-service
 const MAX_JUMP_EVENTS = 12;
-const AUTO_MAX_MS = 2000; // Server นับวิ่งอัตโนมัติสูงสุดชุดละ 2 วินาที (ต้องตรงกับ tap.lua)
 
 // ส่งการวิ่งตาม nonce chain: ส่งได้ทีละคำขอ, รวมการกด 2 ปุ่ม + การแตะขวดเป็นชุดทุก sendEveryMs, สกิลได้ลำดับก่อน
 // ทุกอย่างที่แสดงก่อน Server ตอบเป็นแค่การทำนาย ค่าจริงมาจาก Server เสมอ
@@ -121,7 +120,7 @@ export class RunClient {
     const baseCm = (t: number, j: number) => { const jj = Math.min(j, cap); return (t + (j - jj)) * r.tapCm + jj * r.jumpCm; };
     const pending = (baseCm(this.pendingTaps, this.pendingJumps) + baseCm(this.inflightTaps, this.inflightJumps)) * this.speedMult();
     // วิ่งอัตโนมัติตั้งแต่ชุดที่ Server ตอบล่าสุด (หยุดตอนสะดุด)
-    const auto = this.stunned() || !this.anchor.running ? 0 : r.autoRunCm * (Math.min(AUTO_MAX_MS, Math.max(0, Date.now() - this.autoFrom)) / 1000) * this.speedMult();
+    const auto = this.stunned() || !this.anchor.running ? 0 : r.autoRunCm * (Math.min(r.sendEveryMs * 5, Math.max(0, Date.now() - this.autoFrom)) / 1000) * this.speedMult();
     const cm = Math.min(this.trackM * 100, this.state.distanceCm + pending + auto);
     return this.hold ? Math.min(cm, this.hold.cm) : cm;
   }

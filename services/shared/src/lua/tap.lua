@@ -69,7 +69,8 @@ local NONE = -100000
 local jumpTimes = { num(p[11], NONE), num(p[10], NONE) } -- กระโดดล่าสุด 2 ครั้งจากชุดก่อน (เก่า → ใหม่)
 local lanePts = {} -- การเปลี่ยนลู่ในชุดนี้ { t, lane } เรียงตามเวลา
 local startLane = lane
-local elapsed = math.min(math.max(now - last, 0), 2000)
+-- เครือข่ายมือถือสะดุดได้ (ชุดมาห่างกัน 2–5 วินาที): นับเวลาให้สูงสุด 5 ชุดปกติ (sendEvery × 5) ไม่ใช่แค่ 2 วินาที ไม่งั้นระยะและการกดช่วงที่เครือข่ายช้าหายไป
+local elapsed = math.min(math.max(now - last, 0), sendEvery * 5)
 local winStart = math.max(0, nowRace - elapsed)
 local flags = {}
 

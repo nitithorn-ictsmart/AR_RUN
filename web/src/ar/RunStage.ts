@@ -507,7 +507,11 @@ export class RunStage {
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    if (type === 'power') { ctx.shadowColor = '#ffe14d'; ctx.shadowBlur = 18; }
+    if (type === 'power') { // เรืองแสงด้วยวงไล่สี (ถูกกว่า shadowBlur มากบนมือถือ)
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+      g.addColorStop(0, 'rgba(255,225,77,.55)'); g.addColorStop(1, 'rgba(255,225,77,0)');
+      ctx.fillStyle = g; ctx.fillRect(-34, -34, 68, 68);
+    }
     // วงใต้ขวด: เขียว = เก็บ, แดง = อย่าแตะ
     ctx.strokeStyle = type === 'water' || type === 'power' ? '#3ddc97' : '#ff4d6d';
     ctx.lineWidth = 3;
@@ -521,7 +525,7 @@ export class RunStage {
     ctx.fillStyle = c.cap; ctx.fillRect(-6, -30, 12, 7);
     if (c.label) { ctx.fillStyle = c.label; ctx.fillRect(-11, 2, 22, 10); }
     if (type === 'water') { ctx.fillStyle = '#1565c0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('H₂O', 0, 10); }
-    if (type === 'power') { ctx.shadowBlur = 0; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⚡', 0, 11); }
+    if (type === 'power') { ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⚡', 0, 11); }
     ctx.restore();
   }
 
