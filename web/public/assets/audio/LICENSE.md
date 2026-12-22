@@ -9,7 +9,7 @@
 | bgm-climax.mp3 | boss_battle_#2_metal_opening.wav (ชื่อไฟล์ในแพ็กสลับกัน ไฟล์นี้คือท่อนวน) | nene | https://opengameart.org/node/84428 |
 | victory.mp3 | winmelody (ตัดเหลือ 10 วินาที + fade) | Graciano Choc | https://opengameart.org/content/win-fanfare |
 | fail.mp3 | winmelody (ตัด 4 วินาที ลดระดับเสียงให้ต่ำลง) | Graciano Choc (ดัดแปลง) | https://opengameart.org/content/win-fanfare |
-| sfx-tap, sfx-overdrive, sfx-rally, sfx-ready, sfx-right, sfx-wrong, sfx-quiz | Interface Sounds (drop_003, maximize_004, maximize_005, confirmation_001, confirmation_003, error_003, question_001) | Kenney (kenney.nl) | https://opengameart.org/content/interface-sounds |
+| sfx-tap, sfx-overdrive, sfx-rally, sfx-ready, sfx-right, sfx-wrong | Interface Sounds (drop_003, maximize_004, maximize_005, confirmation_001, confirmation_003, error_003) | Kenney (kenney.nl) | https://opengameart.org/content/interface-sounds |
 | sfx-critical, sfx-ultimate | knifeSlice, metalPot2 (แพ็ก 50 RPG sound effects) | Kenney (kenney.nl) | https://opengameart.org/node/21999 |
 
 เพิ่ม/เปลี่ยนไฟล์เสียง: ใช้เฉพาะ CC0 หรือที่ซื้อสิทธิ์แล้ว และเพิ่มแถวในตารางนี้ทุกครั้ง

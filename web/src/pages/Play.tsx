@@ -3,7 +3,7 @@ import { api, ApiError, fmtTime, session, type User } from '../api';
 import { RunClient, type RunState } from '../runClient';
 import { avatarImage } from '../avatar';
 import { GameAudio } from '../audio';
-import { BOTTLE_LABEL, SKILL_HINT, SKILL_LABEL, type Skill } from '../skills';
+import { BOTTLE_LABEL } from '../bottles';
 import { RunStage, type StageMode } from '../ar/RunStage';
 import { fmtRace, useNow, useRaidStatus, type PodiumEntry, type RaceEvent } from '../useRaidStatus';
 import Login from './Login';
@@ -12,12 +12,11 @@ interface TrackInfo {
   status: string; active: boolean; raidId?: number; name?: string; description?: string;
   trackM?: number; durationMs?: number; rewardText?: string;
 }
-interface Quiz { quizId: number; question: string; choices: string[]; skill: Skill; answerWithinSec: number }
 interface Floater { id: number; x: number; y: number; text: string; cls: string }
 
 // มือถือ: เปิดเอฟเฟกต์ ปิดเพลงพื้นหลังเป็นค่าเริ่มต้น (คนเกือบ 300 คนอยู่ห้องเดียวกัน) เพลงหลักเล่นที่จอทีวี
 const audio = new GameAudio('run.audio.play', { sfx: true, music: false });
-const BOTTLE_ICON = { water: '💧', empty: '🫙', beer: '🍺' } as const;
+const BOTTLE_ICON = { water: '💧', empty: '🫙', beer: '🍺', power: '⚡' } as const;
 
 export default function Play() {
   const [user, setUser] = useState<User | null>(() => session.get('player')?.user ?? null);
@@ -35,10 +34,6 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [toast, setToast] = useState('');
   const [feed, setFeed] = useState<string[]>([]);
   const [floaters, setFloaters] = useState<Floater[]>([]);
-  const [quiz, setQuiz] = useState<Quiz | null>(null);
-  const [quizResult, setQuizResult] = useState<{ correct: boolean; correctIndex: number; picked: number } | null>(null);
-  const [quizCooldownUntil, setQuizCooldownUntil] = useState(0);
-  const [chargeUntil, setChargeUntil] = useState(0); // Power ×2 ชาร์จแล้ว ใช้ได้ถึง (เวลาเครื่อง)
   const [stageError, setStageError] = useState('');
   const [audioPrefs, setAudioPrefs] = useState(audio.prefs);
   const [pressed, setPressed] = useState<'run' | 'jump' | null>(null);
@@ -47,7 +42,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
   const stage = useRef<RunStage | null>(null);
   const client = useRef<RunClient | null>(null);
   const floaterId = useRef(0);
-  const now = useNow(100);
+  useNow(100); // วาดใหม่ทุก 100 ms (HUD)
 
   const showToast = useCallback((t: string) => {
     setToast(t);
@@ -100,7 +95,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   const onEvent = useCallback((e: RaceEvent) => {
     if (e.type === 'race_start') {
-      setEnded(null); setState(null); setChargeUntil(0); setFeed([]); setPhase('lobby'); stopGame(); void loadTrack();
+      setEnded(null); setState(null); setFeed([]); setPhase('lobby'); stopGame(); void loadTrack();
       showToast(`🏁 เปิดสนาม ${e.trackName} แล้ว!`);
     } else if (e.type === 'finish') {
       setFeed((f) => [`🏁 ${e.name} เข้าเส้นชัยอันดับ ${e.rank} (${fmtRace(e.timeMs)})`, ...f].slice(0, 3));
@@ -217,51 +212,17 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
     if (delta === null) return;
     s.collected(b.id);
     const good = delta > 0;
+    if (b.type === 'power') {
+      stage.current?.powerFx();
+      float(e.clientX, e.clientY, '⚡ Power ×2', 'skill', 1400);
+      audio.play('overdrive');
+      navigator.vibrate?.(25);
+      return;
+    }
     float(e.clientX, e.clientY, `${BOTTLE_ICON[b.type]} Power ${good ? '+' : ''}${delta}`, good ? 'good' : 'bad');
     audio.play(good ? 'right' : 'wrong', 0.7);
     navigator.vibrate?.(good ? 15 : [30, 30, 30]);
     if (!good) showToast(`โดน${BOTTLE_LABEL[b.type]}! ช้าลง`);
-  }
-
-  async function openQuiz() {
-    try {
-      setQuizResult(null);
-      setQuiz(await api<Quiz>('/api/boss/quiz?skill=power', { as: 'player' }));
-      audio.play('quiz');
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'quiz_cooldown') {
-        setQuizCooldownUntil(Date.now() + Number(err.body.retryAfterSec || 15) * 1000);
-      }
-      showToast(err instanceof Error ? err.message : 'โหลดคำถามไม่สำเร็จ');
-    }
-  }
-
-  async function answer(i: number) {
-    if (!quiz || quizResult) return;
-    try {
-      const r = await api<{ correct: boolean; correctIndex: number; chargeTtlSec: number }>(
-        '/api/boss/quiz/answer', { body: { quizId: quiz.quizId, answerIndex: i }, as: 'player' });
-      setQuizResult({ correct: r.correct, correctIndex: r.correctIndex, picked: i });
-      audio.play(r.correct ? 'right' : 'wrong');
-      setQuizCooldownUntil(Date.now() + 15000);
-      if (r.correct) setChargeUntil(Date.now() + r.chargeTtlSec * 1000);
-      setTimeout(() => { setQuiz(null); setQuizResult(null); }, r.correct ? 1000 : 2000);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'ส่งคำตอบไม่สำเร็จ');
-      setQuiz(null);
-    }
-  }
-
-  async function firePower() {
-    const c = client.current;
-    if (!c || chargeUntil < Date.now()) return;
-    setChargeUntil(0);
-    const r = await c.useSkill('power');
-    if (r) {
-      stage.current?.powerFx();
-      audio.play('overdrive');
-      float(innerWidth / 2, innerHeight * 0.35, `⚡ ×${r.mult}`, 'skill', 1400);
-    }
   }
 
   const c = client.current;
@@ -279,8 +240,6 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
   const finished = !!state?.finished;
   // มินิแมพ: ตำแหน่งของ Top 3 กับตัวเองบนสนาม
   const mapDots = (snap?.top ?? []).slice(0, 3).filter((t) => t.empId !== user.id);
-  const quizCd = Math.max(0, quizCooldownUntil - now);
-  const charged = chargeUntil > now;
   const playing = phase === 'playing';
 
   return (
@@ -318,22 +277,16 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         <div className="feed">{feed.map((f, i) => <div key={i}>{f}</div>)}</div>
       </div>
 
-      {playing && !finished && <div className="bottle-hint">แตะ 💧 เพิ่มพลัง · ปัดซ้าย/ขวา เปลี่ยนลู่ · 🦘 กระโดดรั้ว (สูง = 2 ครั้ง)</div>}
+      {playing && !finished && <div className="bottle-hint">แตะ 💧 เพิ่มพลัง · ⚡ = ×2 · ปัดซ้าย/ขวา เปลี่ยนลู่ · 🦘 กระโดดรั้ว (สูง = 2 ครั้ง)</div>}
       {floaters.map((f) => <div key={f.id} className={`floater ${f.cls}`} style={{ left: f.x, top: f.y }}>{f.text}</div>)}
 
-      {/* ปุ่มควบคุม: ซ้าย = กระโดด, ขวา = วิ่ง, กลาง = Power ×2 */}
+      {/* ปุ่มควบคุม: ซ้าย = กระโดด, ขวา = วิ่ง */}
       {playing && (
         <div className="controls">
           <button className={`btn pad jump ${pressed === 'jump' ? 'hit' : ''}`} disabled={finished || paused}
             onPointerDown={(e) => press('jump', e)} onPointerUp={() => setPressed(null)} onPointerLeave={() => setPressed(null)}
             onContextMenu={(e) => e.preventDefault()}>
             🦘<small>กระโดด</small>
-          </button>
-          <button className={`btn skill-btn power ${charged ? 'ready' : ''}`} title={SKILL_HINT.power}
-            disabled={finished || paused || (charged ? false : quizCd > 0 || !!quiz)}
-            onClick={() => (charged ? firePower() : openQuiz())}>
-            <span>{SKILL_LABEL.power}</span>
-            <small>{charged ? `พร้อมใช้ · ${Math.ceil((chargeUntil - now) / 1000)}s` : quizCd > 0 ? `ชาร์จได้ใน ${Math.ceil(quizCd / 1000)}s` : '❓ ตอบควิซ'}</small>
           </button>
           <button className={`btn pad runbtn ${pressed === 'run' ? 'hit' : ''}`} disabled={finished || paused}
             onPointerDown={(e) => press('run', e)} onPointerUp={() => setPressed(null)} onPointerLeave={() => setPressed(null)}
@@ -366,7 +319,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
                   <li>🫙 ขวดเปล่า −1 · 🍺 ขวดเบียร์ −2 อย่าเผลอแตะ!</li>
                   <li>🚧 รั้วเตี้ย 🦘 กระโดด 1 ครั้ง · รั้วสูง กระโดด 2 ครั้งติดกัน</li>
                   <li>🧱 กำแพงกระโดดไม่พ้น ปัดซ้าย/ขวาไปลู่ที่โล่ง · ชนแล้วถอยและสะดุด</li>
-                  <li>⚡ ตอบควิซถูก ได้ Power ×2 ชั่วคราว</li>
+                  <li>⚡ แตะขวดพลัง ได้ Power ×2 ชั่วคราว</li>
                 </ul>
                 {stageError && <div className="error">{stageError}</div>}
                 <button className="btn primary big" disabled={phase === 'starting'} onClick={() => startGame('camera')}>
@@ -419,26 +372,6 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
             {track?.rewardText && <p className="muted">🎁 {track.rewardText}</p>}
             <p className="muted">รอรอบถัดไปได้เลย</p>
             <button className="btn link small" onClick={onLogout}>ไม่ใช่ {user.name}? เปลี่ยนชื่อ / ตัวละคร</button>
-          </div>
-        </div>
-      )}
-
-      {/* ควิซ (ไม่หยุดเวลา: ตอบเร็วได้เปรียบ) */}
-      {quiz && (
-        <div className="overlay">
-          <div className="card quiz-card">
-            <div className="muted">ตอบถูกได้ {SKILL_LABEL[quiz.skill]} · {SKILL_HINT[quiz.skill]}</div>
-            <h3>{quiz.question}</h3>
-            <div className="choices">
-              {quiz.choices.map((ch, i) => (
-                <button key={i} onClick={() => answer(i)} disabled={!!quizResult}
-                  className={`btn choice ${quizResult ? (i === quizResult.correctIndex ? 'correct' : i === quizResult.picked ? 'wrong' : '') : ''}`}>
-                  {ch}
-                </button>
-              ))}
-            </div>
-            {quizResult && <div className={quizResult.correct ? 'ok-text' : 'error'}>{quizResult.correct ? 'ถูกต้อง! กด Power ×2 ได้เลย' : 'ผิด ลองใหม่รอบหน้า'}</div>}
-            {!quizResult && <button className="btn link small" onClick={() => setQuiz(null)}>ปิด (กลับไปวิ่ง)</button>}
           </div>
         </div>
       )}

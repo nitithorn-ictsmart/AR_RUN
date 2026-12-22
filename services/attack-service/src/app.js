@@ -6,12 +6,11 @@
 //   POST /api/attack/tap   {nonce, taps, jumps, events:[{type:'collect', id, t} | {type:'jump', t} | {type:'lane', lane, t}]}
 //                                            → client รวมการกด 2 ปุ่ม + การแตะขวดไว้แล้วส่งทุก TAP_SEND_EVERY_MS
 //                                              ตรวจ nonce, เพดาน, ขวด, ระยะ, เส้นชัย ทั้งหมดใน lua/tap.lua ครั้งเดียว
-//   POST /api/attack/skill {nonce, skill:'power'} → ใช้ charge จากควิซ: Power x2 ชั่วคราว
 // ทุกคำตอบมี nonce ถัดไป ระยะ/Power/อันดับคำนวณที่ Server เท่านั้น
 const crypto = require('node:crypto');
 const {
   createApp, finalize, listen, db, getStore, keys: K, raid: R, race, requireAuth,
-  intField, HttpError, config, log, SKILLS, normalizeAvatar,
+  intField, HttpError, config, log, normalizeAvatar,
 } = require('@ar-raid/shared');
 
 const G = config.game;
@@ -76,15 +75,6 @@ async function issueNonce(raidId, empId) {
   const nonce = newNonce();
   await getStore().set(K.nonce(raidId, empId), nonce, { ex: G.nonceTtlSec });
   return nonce;
-}
-
-async function consumeNonce(raid, user, nonce) {
-  if (typeof nonce !== 'string' || nonce.length > 64) throw new HttpError(400, 'invalid_input', 'nonce ไม่ถูกต้อง');
-  const expected = await getStore().getDel(K.nonce(raid.raidId, user.id));
-  if (!expected || expected !== nonce) {
-    await flag(raid.raidId, user, 'bad_nonce', { hadNonce: !!expected });
-    throw new HttpError(409, 'bad_nonce', 'เซสชันไม่ถูกต้อง กรุณาเริ่มใหม่', { resync: true });
-  }
 }
 
 async function rankOf(raidId, empId, finished) {
@@ -199,7 +189,7 @@ function buildApp() {
       nonce, nextNonce, G.nonceTtlSec, now, nowRace, taps, jumps, raid.trackM * 100, G.stateTtlSec,
       G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
       G.powerStart, G.powerMax, G.powerStep, G.maxSpeedMult, G.powerX2Mult, G.bottleTravelMs, G.bottleToleranceMs,
-      G.bottleLookaheadMs, id, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs,
+      G.bottleLookaheadMs, id, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs, G.powerX2Sec * 1000,
       events.length, ...evArgs,
     ]);
     if (raw[0] === 'bad_nonce') {
@@ -221,6 +211,10 @@ function buildApp() {
     }
     if (r.hit) logRow(raid, req.user, 'hit', 1, r.hit.lostCm);
     for (const it of r.items) if (it.ok) logRow(raid, req.user, it.type, 1, 0);
+    // แตะขวดพลัง ⚡ = ได้ Power x2 (Lua ตั้งบัฟแล้ว) แจ้งจอทีวี
+    if (r.items.some((it) => it.ok && it.type === 'power')) {
+      await getStore().publish(K.CHANNEL, { type: 'power_x2', raidId: raid.raidId, empId: id, name: req.user.name, mult: G.powerX2Mult, until: r.buffUntil });
+    }
 
     let ended = false;
     if (r.newFinish) {
@@ -242,28 +236,6 @@ function buildApp() {
       serverNow: now, raceMs: nowRace, bottles: r.bottles, nearby: r.nearby,
       lane: r.lane, stunUntil: r.stunUntil, hit: r.hit, obstacles: r.obstacles,
     });
-  });
-
-  app.post('/api/attack/skill', requireAuth(), async (req, res) => {
-    const raid = await activeRaidOrThrow();
-    await consumeNonce(raid, req.user, req.body?.nonce);
-    const skill = req.body?.skill;
-    if (!SKILLS.includes(skill)) throw new HttpError(400, 'invalid_input', 'สกิลไม่ถูกต้อง');
-    const store = getStore();
-    const id = req.user.id;
-
-    const charged = await store.getDel(K.charge(raid.raidId, id, skill));
-    if (!charged) {
-      await flag(raid.raidId, req.user, 'skill_without_charge', { skill });
-      throw new HttpError(403, 'no_charge', 'ยังไม่ได้ชาร์จ Power x2 ตอบควิซให้ถูกก่อน', { nonce: await issueNonce(raid.raidId, id) });
-    }
-
-    // Power x2 เก็บใน Redis ด้วย TTL (ห้ามเก็บใน process) ใช้ซ้ำขณะยังทำงานอยู่ = เริ่มนับเวลาใหม่ (ไม่ซ้อนตัวคูณ)
-    const until = Date.now() + G.powerX2Sec * 1000;
-    await store.set(K.buff(raid.raidId, id), String(until), { ex: G.powerX2Sec });
-    logRow(raid, req.user, 'power', 1, 0);
-    await store.publish(K.CHANNEL, { type: 'power_x2', raidId: raid.raidId, empId: id, name: req.user.name, skill, mult: G.powerX2Mult, until });
-    res.json({ nonce: await issueNonce(raid.raidId, id), skill, mult: G.powerX2Mult, buffUntil: until });
   });
 
   return finalize(app);

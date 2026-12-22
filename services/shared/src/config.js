@@ -51,15 +51,15 @@ const config = {
     powerStart: int(env.POWER_START, 3),
     powerMax: int(env.POWER_MAX, 5),
     powerStep: num(env.POWER_STEP, 0.2),
-    // สกิล Power x2 (ชาร์จจากควิซ) ตัวคูณรวมทั้งหมดไม่เกิน MAX_SPEED_MULT
+    // Power x2 (ได้จากแตะขวดพลัง ⚡) ตัวคูณรวมทั้งหมดไม่เกิน MAX_SPEED_MULT
     powerX2Mult: num(env.POWER_X2_MULT, 2),
     powerX2Sec: int(env.POWER_X2_SEC, 8),
     maxSpeedMult: num(env.MAX_SPEED_MULT, 3),
     // ขวด: ไหลจากขวามาถึงนักวิ่งภายใน BOTTLE_TRAVEL_MS (2 เท่าของฉากหลัง) ห่างกันเฉลี่ย BOTTLE_GAP_MS
     bottleTravelMs: int(env.BOTTLE_TRAVEL_MS, 2000),
     bottleGapMs: int(env.BOTTLE_GAP_MS, 2500),
-    // สัดส่วน น้ำ,ขวดเปล่า,เบียร์ (เปอร์เซ็นต์)
-    bottleMix: (env.BOTTLE_MIX || '50,30,20').split(',').map(Number),
+    // สัดส่วน น้ำ,ขวดเปล่า,เบียร์,ขวดพลัง ⚡ (เปอร์เซ็นต์) ขวดพลังแตะแล้วได้ Power x2 นาน POWER_X2_SEC วินาที
+    bottleMix: (env.BOTTLE_MIX || '50,30,20,5').split(',').map(Number),
     bottleToleranceMs: int(env.BOTTLE_TOLERANCE_MS, 400), // เผื่อ latency ตอนตรวจว่าแตะขวดทันไหม
     bottleLookaheadMs: int(env.BOTTLE_LOOKAHEAD_MS, 5000), // ส่งตารางขวดให้ client ทีละช่วงเท่านี้ (กันบอทอ่านทั้งรอบ)
     // สิ่งกีดขวาง: วางตามระยะบนสนาม (ม.) ห่างกันเฉลี่ย OBSTACLE_GAP_M (0 = ไม่มี) สัดส่วน รั้วเตี้ย,รั้วสูง,กำแพง (เปอร์เซ็นต์)
@@ -77,8 +77,6 @@ const config = {
     finishersToEnd: int(env.FINISHERS_TO_END, 10), // จบรอบเมื่อมีคนถึงเส้นชัยครบเท่านี้ (หรือหมดเวลา)
     stateTtlSec: int(env.RUN_STATE_TTL_SEC, 6 * 3600), // อายุ key สถานะผู้เล่นของรอบ (Power, ขวดที่เก็บ)
     nonceTtlSec: int(env.NONCE_TTL_SEC, 120),
-    quizCooldownSec: int(env.QUIZ_COOLDOWN_SEC, 15),
-    chargeTtlSec: int(env.CHARGE_TTL_SEC, 120),
     playerNameTtlSec: int(env.PLAYER_NAME_TTL_HOURS, 24) * 3600, // จองชื่อผู้เล่นไว้นานเท่านี้หลังเข้าเล่นครั้งล่าสุด
     broadcastMs: int(env.BROADCAST_MS, 250),
   },

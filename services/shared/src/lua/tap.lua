@@ -10,12 +10,13 @@
 --       10 maxTapsPerSec, 11 maxJumpsPerSec, 12 maxTapsPerRequest, 13 sendEveryMs, 14 tapCm, 15 jumpCm,
 --       16 powerStart, 17 powerMax, 18 powerStep, 19 maxSpeedMult, 20 x2Mult, 21 travelMs, 22 toleranceMs,
 --       23 lookaheadMs, 24 playerId, 25 ถอยหลังเมื่อชน (ซม.), 26 สะดุดนาน (ms), 27 กระโดดลอยนาน (ms),
---       28 เปลี่ยนลู่ถี่สุด (ms), 29 มองสิ่งกีดขวางล่วงหน้า (ซม.), 30 กระโดดหลังข้ามจุดแล้วยังนับ (ms), 31 จำนวน events,
---       32.. สามตัวต่อ event (kind, ค่า, t)
+--       28 เปลี่ยนลู่ถี่สุด (ms), 29 มองสิ่งกีดขวางล่วงหน้า (ซม.), 30 กระโดดหลังข้ามจุดแล้วยังนับ (ms), 31 Power x2 นานกี่ ms,
+--       32 จำนวน events, 33.. สามตัวต่อ event (kind, ค่า, t)
 --       kind: c = แตะขวด (ค่า = id), j = กระโดด, l = เปลี่ยนลู่ (ค่า = ลู่ปลายทาง -1/0/1 ขยับได้ทีละช่อง)
 -- สิ่งกีดขวางอยู่ใน ZSET (member "id:type:lane" คะแนน = ระยะ ซม.) ตอนระยะข้ามจุดนั้นในชุดนี้จะคำนวณเวลาที่ข้าม แล้วเช็กว่า
 --   ณ เวลานั้นอยู่ลู่ไหน / กระโดดไว้กี่ครั้งใน JUMP_AIR_MS ก่อนข้าม (หรือ JUMP_GRACE_MS หลังข้าม เผื่อภาพบนจอช้ากว่า Server): low ต้องกระโดด ≥ 1, high ≥ 2, wall ต้องอยู่ลู่ที่โล่ง
 --   ไม่ผ่าน = ถอยกลับไปก่อนสิ่งกีดขวาง setback แล้วกดไม่มีผลช่วงสะดุด (ส่วนของชุดหลังจุดชนถูกทิ้ง)
+-- ขวดพลัง (type power): แตะแล้ว Power x2 นาน x2Ms นับจากเวลาที่แตะ (บัฟเก็บใน kBuff = เวลาหมด ms + TTL)
 -- ผลของขวดอยู่ในชื่อ member ของ ZSET ("id:type" คะแนน = tHit) Client ส่งประเภทมาเองไม่ได้
 
 local function fmt(x)
@@ -42,9 +43,10 @@ local travel, tol, lookahead = num(ARGV[21], 2000), num(ARGV[22], 400), num(ARGV
 local pid = ARGV[24]
 local setbackCm, stunMs, airMs, laneGap, obstLook = num(ARGV[25], 200), num(ARGV[26], 1000), num(ARGV[27], 700), num(ARGV[28], 150), num(ARGV[29], 4500)
 local graceMs = num(ARGV[30], 250)
-local nEvents = num(ARGV[31], 0)
-local EV = 32 -- ตำแหน่งแรกของ events ใน ARGV
-local EFFECT = { water = 1, empty = -1, beer = -2 }
+local x2Ms = num(ARGV[31], 8000)
+local nEvents = num(ARGV[32], 0)
+local EV = 33 -- ตำแหน่งแรกของ events ใน ARGV
+local EFFECT = { water = 1, empty = -1, beer = -2, power = 0 } -- ขวดพลัง ⚡ ไม่เปลี่ยน Power Level แต่ให้ Power x2
 
 -- 1) nonce ใช้ได้ครั้งเดียว: ผิด = ทิ้ง chain ทั้งเส้น
 local expected = redis.call('GET', kNonce)
@@ -86,6 +88,8 @@ if total > 0 and total >= humanMax then capRun = capRun + 1 else capRun = 0 end
 if capRun >= 20 then flags[#flags + 1] = 'cap_sustained'; capRun = 0 end -- ชนเพดานต่อเนื่อง ~20 วินาที
 
 -- 3) event แตะขวด: เรียงตามเวลา บีบ t ให้อยู่ในช่วงของชุดนี้ (ไม่เชื่อ t ตรง ๆ)
+local buffUntil0 = num(redis.call('GET', kBuff), 0) -- Power x2 ก่อนชุดนี้
+local buffUntil = buffUntil0
 local events = {}
 local backwards = false
 local prevRaw = -1
@@ -145,7 +149,13 @@ for _, ev in ipairs(events) do
     items[#items + 1] = fmt(ev.id) .. '|0|duplicate'
   else
     local delta = EFFECT[btype] or 0
-    changes[#changes + 1] = { t = ev.t, delta = delta }
+    if btype == 'power' then
+      local untilWall = now - (nowRace - ev.t) + x2Ms
+      if untilWall > buffUntil then buffUntil = untilWall end
+      changes[#changes + 1] = { t = ev.t, x2on = true }
+    else
+      changes[#changes + 1] = { t = ev.t, delta = delta }
+    end
     items[#items + 1] = fmt(ev.id) .. '|1|' .. btype .. '|' .. fmt(delta)
     -- เก็บน้ำถูกติดกันเร็วเกินมนุษย์ (เฉลี่ยน้อยกว่า 150ms หลังขวดเข้าจอ) = สงสัยบอท
     if btype == 'water' then
@@ -164,12 +174,12 @@ end
 if #events > 0 then redis.call('EXPIRE', kGot, stateTtl) end
 
 -- 4) ระยะ: กระจายการกดเท่า ๆ กันตลอดช่วงเวลาของชุด แต่ละช่วงย่อยใช้ Power Level / Power x2 ที่มีผลในช่วงนั้น
-local buffUntil = num(redis.call('GET', kBuff), 0)
-local x2 = buffUntil > now - elapsed
-if x2 then
+local x2 = buffUntil0 > now - elapsed
+if buffUntil > now - elapsed then
   local endRace = nowRace - (now - buffUntil) -- เวลาแข่งที่บัฟหมด
   if endRace < nowRace then changes[#changes + 1] = { t = math.max(winStart, endRace), x2off = true } end
 end
+if buffUntil > buffUntil0 then redis.call('SET', kBuff, fmt(buffUntil), 'EX', fmt(math.max(1, math.ceil((buffUntil - now) / 1000)))) end
 table.sort(changes, function(a, b) return a.t < b.t end)
 
 local function mult(level, on)
@@ -203,7 +213,7 @@ for i = 1, #changes + 1 do
   cm = cm + c
   prev = tEnd
   if pt then
-    if pt.x2off then x2 = false else level = math.min(pMax, math.max(0, level + pt.delta)) end
+    if pt.x2off then x2 = false elseif pt.x2on then x2 = true else level = math.min(pMax, math.max(0, level + pt.delta)) end
   end
 end
 

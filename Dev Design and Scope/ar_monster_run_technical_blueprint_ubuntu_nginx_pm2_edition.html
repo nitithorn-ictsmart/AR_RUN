@@ -145,7 +145,7 @@
                     <strong>สถานะ (21 ธ.ค. 2026):</strong> กติกาและสมดุลยืนยันแล้ว (ข้อ 9.2–9.3) · <strong>R0–R3</strong> เสร็จบน dev (DB <code class="c">ar_run</code> สร้างแล้ว, smoke ผ่านทั้งหมด, E2E มือถือ/ทีวี/Admin ผ่าน) · <strong>R4</strong> load test เขียนใหม่ ผ่านบน dev เหลือ 300 คนบน VM + ซ้อมจริง · <strong>R5</strong> รอสั่ง (ไฟล์ infra พร้อม, deploy.sh ยังล็อก) ค่าตัวเลขทั้งหมดเป็นค่าตั้งต้นสำหรับซ้อม ปรับได้ใน <code class="c">.env</code> / หน้า Admin
                 </div>
                 <p class="mt-4 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed">
-                    เว็บแอปเกมแข่งวิ่งแบบกดด้วยมือ พนักงาน<strong>สแกน QR บนจอทีวี</strong> พิมพ์ชื่อ แล้วเปิดกล้องมือถือเป็นฉากหลัง (WebAR) ฉาก 3D มองจากด้านหลังนักวิ่งของตัวเอง <strong>ขวดวิ่งเข้าหาจากขอบฟ้า</strong> ผู้เล่นกดปุ่มวิ่งและปุ่มกระโดดรัวด้วยสองนิ้วโป้ง แตะเก็บ<strong>ขวดน้ำ</strong>เพื่อเพิ่มพลัง หลบไม่แตะ<strong>ขวดเปล่า/ขวดเบียร์</strong> และตอบควิซเพื่อใช้ <strong>Power ×2</strong> ทุกคนแข่งรายบุคคลบนสนามเดียวกัน จอทีวีกลางออฟฟิศแสดงลู่วิ่ง Top 10 แบบเรียลไทม์ ใครถึงเส้นชัยก่อนชนะ รางวัล Top 3
+                    เว็บแอปเกมแข่งวิ่งแบบกดด้วยมือ พนักงาน<strong>สแกน QR บนจอทีวี</strong> พิมพ์ชื่อ แล้วเปิดกล้องมือถือเป็นฉากหลัง (WebAR) ฉาก 3D มองจากด้านหลังนักวิ่งของตัวเอง <strong>ขวดวิ่งเข้าหาจากขอบฟ้า</strong> ผู้เล่นกดปุ่มวิ่งและปุ่มกระโดดรัวด้วยสองนิ้วโป้ง แตะเก็บ<strong>ขวดน้ำ</strong>เพื่อเพิ่มพลัง หลบไม่แตะ<strong>ขวดเปล่า/ขวดเบียร์</strong> และแตะ<strong>ขวดพลัง ⚡</strong>เพื่อได้ <strong>Power ×2</strong> ทุกคนแข่งรายบุคคลบนสนามเดียวกัน จอทีวีกลางออฟฟิศแสดงลู่วิ่ง Top 10 แบบเรียลไทม์ ใครถึงเส้นชัยก่อนชนะ รางวัล Top 3
                 </p>
                 <p class="txt mt-3"><strong>หลักการ:</strong> Server ตัดสินทุกอย่าง (ระยะ, ผลของขวด, เวลาถึงเส้นชัย) มือถือเป็นแค่ตัววาดและตัวส่งจำนวนกด ส่งเป็นชุดทุก 1 วินาทีเพื่อให้ VM 2 vCPU รับได้ อันดับอยู่ใน Redis ZSET และกระจายขึ้นจอทีวีผ่าน Pub/Sub + WebSocket</p>
                 <div class="mt-6 flex flex-wrap gap-2 text-xs font-medium">
@@ -171,7 +171,7 @@
                         <tbody>
                             <tr><td class="k">1. กดวิ่งเร็ว</td><td>ปุ่ม <strong>วิ่ง</strong> (ล่างขวา) แตะรัว 1 แตะ = 1 ก้าว ยิ่งแตะเร็วยิ่งวิ่งเร็ว</td><td>ระยะ = จำนวนแตะที่ Server ยอมรับ × <code class="c">METERS_PER_TAP</code> × ตัวคูณ Power Level × ตัวคูณ Power ×2 จำนวนกดรวมรับไม่เกิน <code class="c">MAX_TAPS_PER_SEC</code> × เวลาจริงที่ผ่านไป</td></tr>
                             <tr><td class="k">2. กระโดด (รัว)</td><td>ปุ่ม <strong>กระโดด</strong> (ล่างซ้าย) เป็นปุ่มกดรัวปุ่มที่ 2 ได้ระยะต่อครั้งมากกว่าก้าววิ่ง ใช้สองนิ้วโป้งกดสลับกับปุ่มวิ่ง และใช้กระโดดข้ามรั้วได้ (ข้อ 7)</td><td>Client ส่ง <code class="c">taps</code> / <code class="c">jumps</code> แยกกันในชุดเดียว Server รวมสองปุ่มแล้วจำกัดที่เพดานรวม และจำกัดกระโดดเอง <code class="c">MAX_JUMPS_PER_SEC</code> (ส่วนเกินนับเป็นก้าววิ่ง) กันไม่ให้ทุกคนกดแต่ปุ่มกระโดด</td></tr>
-                            <tr><td class="k">3. Power ×2</td><td>ตอบควิซถูก → ได้ 1 charge → กดปุ่ม <strong>Power ×2</strong> (กลางล่าง) วิ่งเร็วขึ้นเท่าตัว <code class="c">POWER_X2_SEC=8</code> วินาที ใช้ซ้ำได้เมื่อชาร์จใหม่</td><td>ตรวจคำตอบที่ Server, charge อยู่ใน Redis, บัฟเป็น key TTL <code class="c">buff:{playerId}</code> ตัวคูณคำนวณใน <code class="c">/tap</code> เท่านั้น cooldown ตอบควิซ 15 วินาทีต่อคน</td></tr>
+                            <tr><td class="k">3. Power ×2</td><td>แตะ<strong>ขวดพลัง ⚡</strong> (สัดส่วน 5% ใน <code class="c">BOTTLE_MIX</code>) → วิ่งเร็วขึ้นเท่าตัว <code class="c">POWER_X2_SEC=8</code> วินาทีทันที แตะซ้ำต่อเวลา ไม่ซ้อนตัวคูณ</td><td>ตารางขวดสุ่มที่ Server ครั้งเดียวตอนเริ่มรอบ บัฟเป็น key TTL <code class="c">buff:{playerId}</code> ตั้งใน <code class="c">tap.lua</code> ตอนเก็บขวดพลัง (ตามเวลาแตะ) ตัวคูณคำนวณใน <code class="c">/tap</code> เท่านั้น</td></tr>
                             <tr><td class="k">4. ขวดไหลมา ×2 ความเร็ว</td><td>ขวดโผล่ที่ขอบฟ้า (ไกล 36 ม.) แล้ววิ่งเข้าหานักวิ่งเร็ว <strong>อย่างน้อย 2 เท่าของฉากหลัง</strong> (36 ม. ใน 2 วินาที = 18 ม./วินาที เทียบนักวิ่ง 2–7 ม./วินาที) เห็นล่วงหน้า ~2 วินาทีก่อนถึงตัวนักวิ่ง (<code class="c">BOTTLE_TRAVEL_MS=2000</code>)</td><td>Server สร้างตารางขวดตอนเริ่มรอบจาก seed <code class="c">{id, type, tHit}</code> ทุกคนเจอชุดเดียวกัน ส่งให้ Client ทีละช่วง ~5 วินาทีข้างหน้า (กันบอทอ่านทั้งรอบ)</td></tr>
                             <tr><td class="k">5. กดน้ำ คนมือไวจะแซง</td><td><strong>แตะที่ขวดน้ำ</strong>บนจอเพื่อเก็บ → <strong>Power Level +1</strong> ทักษะมือและสายตาสร้างความต่างได้ ไม่ใช่แค่แตะรัวเก่ง ไม่มี rubber-band ช่วยคนตามหลัง</td><td>เก็บได้คนละครั้งต่อขวด (<code class="c">SADD got:{playerId}</code> คืน 0 = ซ้ำ) ต้องแตะในช่วงที่ขวดมองเห็นได้ ± tolerance 300–400ms</td></tr>
                             <tr><td class="k">6. ขวดน้ำเปล่า / ขวดเบียร์ พลังลด 1 / 2</td><td>เป็น <strong>กับดัก</strong>: เผลอแตะขวดเปล่า <strong>−1</strong>, ขวดเบียร์ <strong>−2</strong> Power Level (ต่ำสุด 0) นักวิ่งชะลอ ถ้าไม่แตะปล่อยผ่านไม่เสียอะไร</td><td>ขวดทุกแบบใช้ event <code class="c">collect</code> เดียวกัน Server ดูประเภทจากตารางขวดเองแล้วคิดผล (+1 / −1 / −2) Client ส่งประเภทมาไม่ได้</td></tr>
@@ -189,7 +189,7 @@
 
 powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม) | 4 → 1.2 | 5 → 1.4
 ผลของขวด:  น้ำ +1 | ขวดเปล่า −1 | เบียร์ −2   (clamp 0..5)
-สัดส่วนขวด: น้ำ 50% | ขวดเปล่า 30% | เบียร์ 20%   ห่างกันเฉลี่ย ~2.5 วินาที (BOTTLE_GAP_MS)
+สัดส่วนขวด: น้ำ 50% | ขวดเปล่า 30% | เบียร์ 20% | ขวดพลัง ⚡ 5% (BOTTLE_MIX=50,30,20,5 สัดส่วนสัมพัทธ์)   ห่างกันเฉลี่ย ~2.5 วินาที (BOTTLE_GAP_MS)
 ตัวคูณรวมสูงสุด = 1.4 × 2 = ×2.8 (cap 3 ใน config)</code></pre></div>
 
                 <div class="card"><div class="overflow-x-auto">
@@ -273,7 +273,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3 text-xs">
                                     <div class="box border-sky-200 dark:border-sky-800"><div class="font-mono font-semibold text-sky-600">/</div><div class="font-semibold">React build</div><div class="font-mono text-[11px] text-slate-500">/var/www/ar-run/dist</div></div>
                                     <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/auth/*</div><div class="font-semibold">Auth :3021</div><div class="text-[11px] text-slate-500">พิมพ์ชื่อ → JWT, login admin</div></div>
-                                    <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/boss/*</div><div class="font-semibold">Course &amp; Quiz :3022</div><div class="text-[11px] text-slate-500">ข้อมูลสนาม, ควิซ Power ×2</div></div>
+                                    <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/boss/*</div><div class="font-semibold">Course :3022</div><div class="text-[11px] text-slate-500">ข้อมูลสนาม</div></div>
                                     <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/attack/*</div><div class="font-semibold">Run :3023 (Cluster 2x)</div><div class="text-[11px] text-slate-500">session, tap+jump+ขวด, Power ×2</div></div>
                                     <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/raid-status</div><div class="font-semibold">Race Status :3024 (WS)</div><div class="text-[11px] text-slate-500">Top 10, การกระจายระยะ, event</div></div>
                                     <div class="box border-emerald-200 dark:border-emerald-800"><div class="font-mono font-semibold text-emerald-600">/api/admin/*</div><div class="font-semibold">Admin :3025</div><div class="text-[11px] text-slate-500">ตั้งสนาม, เริ่ม/หยุด/ต่อ/จบ, สรุปผล</div></div>
@@ -281,7 +281,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4 text-center">
                                 <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-xl p-3"><div class="font-bold text-rose-900 dark:text-rose-200 text-sm">Redis (บน VM)</div><div class="font-mono text-xs text-rose-700 dark:text-rose-400">127.0.0.1:6379 · prefix run:</div><div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">ระยะ ZSET, Power, ขวด, Lua, Pub/Sub</div></div>
-                                <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 rounded-xl p-3"><div class="font-bold text-blue-900 dark:text-blue-200 text-sm">PostgreSQL (เครื่องแยก)</div><div class="font-mono text-xs text-blue-700 dark:text-blue-400">192.168.100.99:5433 · ar_run</div><div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">admin, สนาม, ควิซ, log แบบ batch</div></div>
+                                <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 rounded-xl p-3"><div class="font-bold text-blue-900 dark:text-blue-200 text-sm">PostgreSQL (เครื่องแยก)</div><div class="font-mono text-xs text-blue-700 dark:text-blue-400">192.168.100.99:5433 · ar_run</div><div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">admin, สนาม, log แบบ batch</div></div>
                                 <div class="bg-purple-50 dark:bg-purple-950/40 border border-purple-300 dark:border-purple-800 rounded-xl p-3"><div class="font-bold text-purple-900 dark:text-purple-200 text-sm">Bash + Cron</div><div class="font-mono text-xs text-purple-700 dark:text-purple-400">/var/backups/ar-run</div><div class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">pg_dump ทุกคืน → NAS / S3 / Drive</div></div>
                             </div>
                         </div>
@@ -317,7 +317,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
 └── services/
     ├── shared/                    # config, keys (prefix run:), store, Lua scripts
     ├── auth-service/              # :3021 + .env (chmod 600)
-    ├── boss-service/              # :3022 Course &amp; Quiz (ชื่อโฟลเดอร์สืบทอดมา ดู 2.3)
+    ├── boss-service/              # :3022 Course (ชื่อโฟลเดอร์สืบทอดมา ดู 2.3)
     ├── attack-service/            # :3023 Run (cluster 2x)
     ├── raid-status-service/       # :3024 Race Status (WebSocket)
     └── admin-service/             # :3025
@@ -333,13 +333,12 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                     <table class="tbl">
                         <thead><tr><th>ชื่อในโค้ด</th><th>ความหมายในเกมแข่งวิ่ง</th></tr></thead>
                         <tbody>
-                            <tr><td><code class="c">boss-service</code>, <code class="c">/api/boss/*</code></td><td>Course &amp; Quiz Service: ข้อมูลสนาม, ควิซ</td></tr>
+                            <tr><td><code class="c">boss-service</code>, <code class="c">/api/boss/*</code></td><td>Course Service: ข้อมูลสนาม</td></tr>
                             <tr><td><code class="c">attack-service</code>, <code class="c">/api/attack/*</code></td><td>Run Service: session, ชุดกด, ขวด, Power ×2</td></tr>
                             <tr><td><code class="c">raid-status-service</code>, <code class="c">/api/raid-status</code></td><td>Race Status: ส่งอันดับขึ้นจอทีวี</td></tr>
                             <tr><td>ตาราง <code class="c">bosses</code> (<code class="c">max_hp</code>, <code class="c">time_limit</code>)</td><td>สนาม: <code class="c">max_hp</code> = ความยาวสนาม (เมตร), <code class="c">time_limit</code> = เวลาแข่ง</td></tr>
                             <tr><td>ตาราง <code class="c">raids</code>, key <code class="c">run:raid:{id}:*</code></td><td>รอบการแข่ง</td></tr>
                             <tr><td>ตาราง <code class="c">damage_logs</code> (<code class="c">damage</code>, <code class="c">kind</code>)</td><td>log การวิ่ง: <code class="c">damage</code> = เซนติเมตรที่ได้, <code class="c">kind</code> = run / jump / water / empty / beer / power / finish (<code class="c">finish</code>: <code class="c">damage</code> = เวลาแข่ง ms)</td></tr>
-                            <tr><td><code class="c">quizzes.skill='power'</code></td><td>คำถามสำหรับชาร์จ Power ×2 (CHECK เหลือค่าเดียว migration อยู่ใน schema.sql)</td></tr>
                             <tr><td><code class="c">RunStage.ts</code> (แทน BossStage)</td><td>ฉากวิ่งบนมือถือ 3D หลอกตา (pseudo-3D) ด้วย Canvas 2D มองจากด้านหลังนักวิ่ง (ตัด three.js / MindAR ออกแล้ว ไม่ใช้ไลบรารี 3D)</td></tr>                             <tr><td><code class="c">TvStage.ts</code></td><td>ลู่ Top 10 บนจอทีวีแบบ 3D หลอกตา: สนามมองเฉียง 10 ลู่เรียงลึก อันดับ 1 อยู่ลู่หน้าสุด</td></tr>
                         </tbody>
                     </table>
@@ -352,7 +351,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">1. เข้าเกม</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">สแกน QR บนจอทีวี → หน้า <code class="c">/play</code> พิมพ์ชื่อ (ห้ามซ้ำ) → <code class="c">POST /api/auth/join</code> ได้ JWT เข้าหน้ารอ</p></div>
                     <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">2. เริ่มรอบ</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Admin กดเริ่ม → สร้างตารางขวดจาก seed เก็บใน Redis ล้าง key รอบเก่า publish <code class="c">race_start</code> มือถือเรียก <code class="c">/session</code> ได้ nonce + <code class="c">serverNow</code> + ขวดช่วงแรก</p></div>
-                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">3. วิ่ง</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">กล้องเป็นฉากหลัง กดวิ่ง/กระโดดรัว แตะขวดน้ำ ตอบควิซแล้วกด Power ×2 มือถือทำนายผลทันทีให้รู้สึกไว</p></div>
+                    <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">3. วิ่ง</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">กล้องเป็นฉากหลัง กดวิ่ง/กระโดดรัว แตะขวดน้ำ (ขวดพลัง ⚡ = Power ×2) มือถือทำนายผลทันทีให้รู้สึกไว</p></div>
                     <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">4. ส่งชุดและตัดสิน</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">ทุก 1 วินาทีส่ง <code class="c">{nonce, taps, jumps, events}</code> → ตรวจกันโกง → Lua 1 ครั้ง คิดระยะ + Power + ขวด + เส้นชัย → ตอบ <code class="c">{distance, power, buffUntil, rank, serverNow}</code> มือถือปรับนุ่ม ๆ เข้าหาค่า Server</p></div>
                     <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">5. จอทีวี</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Race Status ส่ง snapshot Top 10 + การกระจายผู้เล่นทุก 250ms เมื่อมีการเปลี่ยน และ event <code class="c">finish</code> / <code class="c">power_x2</code></p></div>
                     <div class="card p-5 mb-0"><div class="font-bold text-ubuntu-600 mb-1">6. จบและสรุปผล</div><p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">ถึงเส้นชัยครบ 10 คนหรือหมดเวลา → <code class="c">race_end</code> จอทีวีแสดง Top 3 Admin ดูอันดับทั้งหมดและรายการต้องสงสัย</p></div>
@@ -372,8 +371,6 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                             <tr><td><code class="c">POST /api/auth/login</code></td><td>admin เท่านั้น (รหัส + รหัสผ่าน)</td></tr>
                             <tr><td><code class="c">POST /api/attack/session</code></td><td>เปิด session ได้ nonce แรก, <code class="c">serverNow</code>, สถานะรอบ, ขวดช่วง ~5 วินาทีแรก</td></tr>
                             <tr><td><code class="c">POST /api/attack/tap {nonce, taps, jumps, events:[{type:'collect', id, t} | {type:'jump', t} | {type:'lane', lane, t}]}</code></td><td>ชุดข้อมูลทุก 1 วินาที คืนระยะสุทธิ, power, buffUntil, อันดับ, nonce ถัดไป, ขวดช่วงถัดไป, <code class="c">lane</code>, <code class="c">stunUntil</code>, <code class="c">hit</code> (ถ้าชนในชุดนี้), <code class="c">obstacles</code> ข้างหน้า, <code class="c">nearby[].lane</code></td></tr>
-                            <tr><td><code class="c">POST /api/attack/skill {nonce, skill:'power'}</code></td><td>ใช้ Power ×2 (ต้องมี charge)</td></tr>
-                            <tr><td><code class="c">GET /api/boss/quiz?skill=power</code> · <code class="c">POST /api/boss/quiz/answer</code></td><td>ขอคำถาม (ไม่ซ้ำในรอบ) / ส่งคำตอบ ถูก = +1 charge</td></tr>
                             <tr><td><code class="c">WS /api/raid-status</code></td><td>snapshot + event ไปจอทีวีและมือถือ</td></tr>
                             <tr><td><code class="c">POST /api/admin/raid/start | pause | resume | stop</code></td><td>ควบคุมรอบ (ดู 5.3)</td></tr>
                         </tbody>
@@ -412,7 +409,6 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                             <tr><td><code class="c">raid:{id}:p:{playerId}</code></td><td>HASH</td><td>power, last (เวลาชุดล่าสุด − เศษเวลาที่ยกไป), lastT, capRun, wStreak, wReact, lane, laneT, stun (เวลาแข่งที่สะดุดถึง), j1/j2 (เวลากระโดดล่าสุด 2 ครั้ง)</td></tr>
                             <tr><td><code class="c">raid:{id}:got:{playerId}</code></td><td>SET</td><td>ขวดที่แตะแล้ว</td></tr>
                             <tr><td><code class="c">raid:{id}:buff:{playerId}</code></td><td>STRING + TTL</td><td>Power ×2 (หมดอายุเอง)</td></tr>
-                            <tr><td><code class="c">raid:{id}:charge:{playerId}</code>, <code class="c">raid:{id}:quizseen:{playerId}</code></td><td>STRING / SET</td><td>charge จากควิซ / ข้อที่เจอแล้ว</td></tr>
                             <tr><td><code class="c">player:name:{ชื่อ}</code>, <code class="c">player:seq</code></td><td>STRING</td><td>จองชื่อ (SET NX, TTL 24 ชม.) / ลำดับ id ผู้เล่น</td></tr>
                             <tr><td>channel <code class="c">raid:events</code></td><td>Pub/Sub</td><td>race_start, finish, power_x2, raid_pause, raid_resume, race_end</td></tr>
                         </tbody>
@@ -421,11 +417,11 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
 
                 <h3 class="sub-h">4.4 PostgreSQL (ar_run)</h3>
                 <ul class="ul">
-                    <li>เก็บ: admin (<code class="c">employees</code> เหลือเฉพาะ admin), สนาม (<code class="c">bosses</code>), รอบ (<code class="c">raids</code>), ควิซ, และ log (<code class="c">damage_logs</code>, <code class="c">quiz_attempts</code>, <code class="c">cheat_flags</code> มีคอลัมน์ <code class="c">player_name</code>)</li>
+                    <li>เก็บ: admin (<code class="c">employees</code> เหลือเฉพาะ admin), สนาม (<code class="c">bosses</code>), รอบ (<code class="c">raids</code>), และ log (<code class="c">damage_logs</code>, <code class="c">cheat_flags</code> มีคอลัมน์ <code class="c">player_name</code>)</li>
                     <li>log เขียนแบบ batch ไม่อยู่ในเส้นทางที่ผู้เล่นรอ ระหว่างแข่ง Redis เป็นแหล่งความจริง ตอนจบรอบสรุปอันดับลงตาราง</li>
-                    <li><code class="c">damage_logs.kind</code> รับ <code class="c">run</code>, <code class="c">jump</code> (damage = ซม. ส่วนกระโดด = ระยะก่อนหักตอนชน − ส่วนวิ่งที่ปัดแล้ว <code class="c">hit</code> (ชนสิ่งกีดขวาง damage = ซม.ที่ถอย) ผลรวม run + jump − hit เท่ากับระยะใน Redis พอดี), <code class="c">water</code>, <code class="c">empty</code>, <code class="c">beer</code>, <code class="c">power</code>, <code class="c">finish</code> (damage = เวลาแข่ง ms) <code class="c">quizzes.skill</code> รับ <code class="c">power</code> อย่างเดียว (migration ใน schema.sql รันซ้ำได้)</li>
+                    <li><code class="c">damage_logs.kind</code> รับ <code class="c">run</code>, <code class="c">jump</code> (damage = ซม. ส่วนกระโดด = ระยะก่อนหักตอนชน − ส่วนวิ่งที่ปัดแล้ว <code class="c">hit</code> (ชนสิ่งกีดขวาง damage = ซม.ที่ถอย) ผลรวม run + jump − hit เท่ากับระยะใน Redis พอดี), <code class="c">water</code>, <code class="c">empty</code>, <code class="c">beer</code>, <code class="c">power</code> (แตะขวดพลัง), <code class="c">finish</code> (damage = เวลาแข่ง ms) ตารางควิซถูกเอาออกแล้ว (schema.sql มี <code class="c">DROP TABLE IF EXISTS</code>)</li>
                     <li><code class="c">bosses.bottle_gap_ms</code> (NULL ได้) ความถี่ขวดต่อสนาม | <code class="c">db:reset-game</code> ไม่ reset เลขรอบ เพื่อไม่ให้ชนกับ key ของรอบเก่าที่ยังค้างใน Redis</li>
-                    <li>Seed: สนามตั้งต้น 200 ม. / 120 วินาที, ควิซกลุ่ม Power ×2 30 ข้อ (ย้ายจากควิซ 4 สกิลเดิม ต้องแก้เป็นเรื่องของบริษัทจริง)</li>
+                    <li>Seed: สนามตั้งต้น 200 ม. / 120 วินาที</li>
                 </ul>
             </section>
 
@@ -434,9 +430,9 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                 <h2 class="sec-h"><span class="sec-n">5</span>หน้าจอ เสียง และการควบคุมรอบ</h2>
                 <h3 class="sub-h">5.1 หน้าจอ</h3>
                 <ul class="ul">
-                    <li><strong>มือถือ <code class="c">/play</code>:</strong> โหมดกล้องหลังเป็นฉากหลังเป็นค่าเริ่มต้น (มีปุ่ม "เล่นแบบไม่ใช้กล้อง") <code class="c">RunStage.ts</code> วาดฉาก 3D หลอกตามองจากด้านหลังนักวิ่ง: ลู่ 3 ช่องพุ่งไปหาขอบฟ้า ต้นไม้/ตึกสองข้างทางวิ่งผ่าน ขวดโผล่ที่ขอบฟ้าแล้ววิ่งเข้าหาเราเร็วกว่าฉากอย่างน้อย 2 เท่า คู่แข่งที่อยู่ใกล้เป็นเงาโปร่งในช่องซ้าย/ขวา ปุ่ม<strong>วิ่งล่างขวา</strong>และ<strong>กระโดดล่างซ้าย</strong>ขนาดใหญ่เท่ากันสำหรับสองนิ้วโป้ง ปุ่ม <strong>Power ×2 กลางล่าง</strong> (เปิดเมื่อมี charge) แถบ Power Level 5 ช่อง มินิแมพระยะ/อันดับ วางปุ่มไว้มุมล่างให้นิ้วไม่บังขวดกลางจอ วาดแบบเบา (2D เป็นหลัก) ให้มือถือรุ่นเก่าไม่หนืด</li>
+                    <li><strong>มือถือ <code class="c">/play</code>:</strong> โหมดกล้องหลังเป็นฉากหลังเป็นค่าเริ่มต้น (มีปุ่ม "เล่นแบบไม่ใช้กล้อง") <code class="c">RunStage.ts</code> วาดฉาก 3D หลอกตามองจากด้านหลังนักวิ่ง: ลู่ 3 ช่องพุ่งไปหาขอบฟ้า ต้นไม้/ตึกสองข้างทางวิ่งผ่าน ขวดโผล่ที่ขอบฟ้าแล้ววิ่งเข้าหาเราเร็วกว่าฉากอย่างน้อย 2 เท่า คู่แข่งที่อยู่ใกล้เป็นเงาโปร่งในช่องซ้าย/ขวา ปุ่ม<strong>วิ่งล่างขวา</strong>และ<strong>กระโดดล่างซ้าย</strong>ขนาดใหญ่เท่ากันสำหรับสองนิ้วโป้ง แตะ<strong>ขวดพลัง ⚡</strong>ได้ ×2 แถบ Power Level 5 ช่อง มินิแมพระยะ/อันดับ วางปุ่มไว้มุมล่างให้นิ้วไม่บังขวดกลางจอ วาดแบบเบา (2D เป็นหลัก) ให้มือถือรุ่นเก่าไม่หนืด</li>
                     <li><strong>จอทีวี <code class="c">/tv</code>:</strong> ลู่ Top 10 แบบ 3D หลอกตา (สนามมองเฉียง อันดับ 1 อยู่ลู่หน้าสุด แซงแล้วตัวละครย้ายลู่ ชื่อ/Power ซ้าย ระยะ/เวลาขวา), แถบจุดเล็กแทนผู้เล่นที่เหลือ (<code class="c">ZCOUNT</code> ต่อช่วงระยะ ไม่ส่งทั้ง 300 คน), เวลาที่เหลือ, แถบผู้ชนะเมื่อมีคนถึงเส้นชัย, QR ไป <code class="c">/play</code> (สร้างจาก <code class="c">location.origin</code> ด้วย <code class="c">qrcode-generator</code>) ตัวใหญ่ตอนรอ มุมขวาล่างระหว่างแข่ง</li>
-                    <li><strong>Admin <code class="c">/admin</code>:</strong> ฟอร์มสนาม (ชื่อ, ความยาว, เวลา, ความถี่ขวด), ปุ่มเริ่ม/หยุดชั่วคราว/ต่อ/จบ, จัดการควิซ, สรุปผล: อันดับทั้งหมด, เวลาถึงเส้นชัย, ขวดน้ำที่เก็บ, จำนวนครั้งที่แตะขวดเปล่า/เบียร์, รายการต้องสงสัย</li>
+                    <li><strong>Admin <code class="c">/admin</code>:</strong> ฟอร์มสนาม (ชื่อ, ความยาว, เวลา, ความถี่ขวด), ปุ่มเริ่ม/หยุดชั่วคราว/ต่อ/จบ, สรุปผล: อันดับทั้งหมด, เวลาถึงเส้นชัย, ขวดน้ำที่เก็บ, จำนวนครั้งที่แตะขวดเปล่า/เบียร์, รายการต้องสงสัย</li>
                 </ul>
 
                 <h3 class="sub-h">5.2 เสียง</h3>
@@ -452,7 +448,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                         <thead><tr><th>ปุ่ม / API</th><th>ผล</th></tr></thead>
                         <tbody>
                             <tr><td class="k">▶ เริ่ม <code class="c">/raid/start</code></td><td>สร้างรอบใหม่ + ตารางขวด ล้าง key รอบเก่า เริ่มไม่ได้ถ้ามีรอบค้าง (409 <code class="c">raid_running</code> / <code class="c">raid_paused</code>)</td></tr>
-                            <tr><td class="k">⏸ หยุดชั่วคราว <code class="c">/raid/pause</code></td><td>สถานะ paused เก็บ <code class="c">remainingMs</code> ระยะ/Power/charge ยังอยู่ ชุดกดถูกปฏิเสธ 409 <code class="c">tHit</code> ของขวดต้องนับเฉพาะเวลาแข่ง (ไม่นับช่วงหยุด) ขวดจึงต่อจากจุดเดิม (ตรวจใน R2)</td></tr>
+                            <tr><td class="k">⏸ หยุดชั่วคราว <code class="c">/raid/pause</code></td><td>สถานะ paused เก็บ <code class="c">remainingMs</code> ระยะ/Power/บัฟ ×2 ยังอยู่ ชุดกดถูกปฏิเสธ 409 <code class="c">tHit</code> ของขวดต้องนับเฉพาะเวลาแข่ง (ไม่นับช่วงหยุด) ขวดจึงต่อจากจุดเดิม (ตรวจใน R2)</td></tr>
                             <tr><td class="k">⏵ ต่อ <code class="c">/raid/resume</code></td><td><code class="c">endsAt = ตอนนี้ + remainingMs</code> มือถือเปิด session ใหม่เอง ไม่ต้องเข้าใหม่</td></tr>
                             <tr><td class="k">⏹ จบ <code class="c">/raid/stop</code></td><td>ปิดรอบ สรุปอันดับตามที่มีอยู่</td></tr>
                         </tbody>
@@ -477,7 +473,6 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                     <li><strong>เพดาน:</strong> taps+jumps ≤ 10/วินาที, jumps ≤ 3/วินาที (ข้อเสนอ) ตามเวลาจริง ไม่ใช่ตามที่ Client อ้าง</li>
                     <li><strong>ส่งตารางขวดทีละช่วง ~5 วินาที</strong> บอทอ่านล่วงหน้าทั้งรอบไม่ได้</li>
                     <li><strong>บันทึก <code class="c">cheat_flags</code>:</strong> แตะขวดก่อนขวดเข้าจอ, แตะเฉพาะขวดน้ำถูก 100% ติดต่อกัน ≥ 25 ขวดด้วยเวลาตอบสนองเฉลี่ย &lt; 150ms, <code class="c">t</code> ไม่เรียง/ย้อนเวลา, ชนเพดานกดต่อเนื่องนาน, nonce ผิด</li>
-                    <li>ควิซตรวจคำตอบที่ Server เท่านั้น cooldown 15 วินาทีต่อคน</li>
                 </ul>
             </section>
 
@@ -672,7 +667,7 @@ find "$BACKUP_DIR" -name "*.backup" -type f -mtime +14 -delete
                     <li>✅ <strong>กระโดด = กดรัวเพื่อได้ระยะเพิ่ม</strong> เป็นปุ่มที่ 2 (ตั้งแต่ 22 ธ.ค. ใช้กระโดดข้ามรั้วได้ด้วย ดูข้อ 9.4)</li>
                     <li>✅ <strong>ขวดน้ำ +1, ขวดเปล่า −1, ขวดเบียร์ −2</strong> เมื่อแตะโดน Power Level 0–5</li>
                     <li>✅ <strong>สนาม 200 ม. / 120 วินาที / จบเมื่อ 10 คนถึง / รางวัล Top 3</strong></li>
-                    <li>✅ <strong>ควิซ</strong> ใช้ชาร์จ Power ×2</li>
+                    <li>✅ <strong>ขวดพลัง ⚡</strong> ให้ Power ×2 (แทนควิซที่เอาออกแล้ว)</li>
                     <li>✅ <strong>ขวดเบียร์</strong> คงไว้ (เปลี่ยนเป็นขวดน้ำหวานได้ภายหลัง)</li>
                 </ul>
                 <h3 class="sub-h">9.3 ยืนยันเพิ่ม (21 ธ.ค.)</h3>

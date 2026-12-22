@@ -7,9 +7,10 @@ const K = require('./keys');
 const { normalizeAvatar } = require('./avatar');
 
 const G = config.game;
-const BOTTLE_TYPES = ['water', 'empty', 'beer'];
+const BOTTLE_TYPES = ['water', 'empty', 'beer', 'power'];
 // ผลของการแตะขวดต่อ Power Level: น้ำ +1, ขวดเปล่า -1, เบียร์ -2 (โจทย์ข้อ 5–6)
-const BOTTLE_EFFECT = { water: 1, empty: -1, beer: -2 };
+// ขวดพลัง ⚡ ไม่เปลี่ยน Power Level แต่ให้ Power x2 (Lua ตั้งบัฟเอง)
+const BOTTLE_EFFECT = { water: 1, empty: -1, beer: -2, power: 0 };
 
 // เวลาแข่งที่ผ่านไป (ms) ไม่นับช่วงหยุดชั่วคราว: ใช้วัดเวลาของขวดและเวลาถึงเส้นชัย
 function raceMs(raid, now = Date.now()) {

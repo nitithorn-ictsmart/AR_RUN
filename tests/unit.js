@@ -37,7 +37,7 @@ async function main() {
       nonce, `${nonce}-next`, 60, now, nowRace, taps, jumps, trackCm, 3600,
       G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
       G.powerStart, G.powerMax, G.powerStep, G.maxSpeedMult, G.powerX2Mult, G.bottleTravelMs, G.bottleToleranceMs,
-      G.bottleLookaheadMs, pid, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs,
+      G.bottleLookaheadMs, pid, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs, G.powerX2Sec * 1000,
       events.length, ...events.flat(),
     ]);
   };
@@ -122,6 +122,19 @@ async function main() {
   ok(String(r[19]).startsWith('1:low:0:1000'), `ส่งสิ่งกีดขวางข้างหน้าให้ client (${r[19]})`);
   r = await run('n', 100, { events: [['x', 0, 9500]] }).then(() => 'x').catch(() => 'err');
   ok(r === 'x', 'event ชนิดแปลกถูกข้ามเฉย ๆ ใน Lua (API ตรวจก่อนถึงตรงนี้)');
+
+  // --- ขวดพลัง ⚡: แตะแล้ว Power x2 นับจากเวลาที่แตะ (ชุด 9000–10000 แตะที่ 9400 → 40% ปกติ + 60% x2 = 300 × 1.6 = 480 ซม.)
+  const pb = createMemoryStore();
+  await pb.zAdd(K('bottles'), 9500, '1:power');
+  await pb.zAdd(K('bottles'), 12000, '2:water');
+  let pr = await call(pb, 'z', { nonce: 'z1', now: T0, taps: 10, events: [['c', 1, 9400]] });
+  ok(String(pr[11]).startsWith('1|1|power|0') && Number(pr[4]) === 480, `แตะขวดพลัง → ระยะ ${pr[4]} ซม. (คาดไว้ 480) items=${pr[11]}`);
+  ok(Number(pr[6]) > T0 && Number(pr[14]) === 200, `ได้ Power x2 (buffUntil ${pr[6] > T0 ? 'ตั้งแล้ว' : 'ไม่มี'}, ตัวคูณ ×${Number(pr[14]) / 100})`);
+  ok(Number(await pb.get(K('buff:z'))) === Number(pr[6]), 'บัฟเก็บใน Redis key buff (หมดอายุเอง)');
+  const pr2 = await call(pb, 'z', { nonce: 'z2', now: T0 + 1000, nowRace: 11000, taps: 10 });
+  ok(Number(pr2[3]) === 600 && !pr2[11], `ชุดถัดไปยังอยู่ใน Power x2 (ได้ ${pr2[3]} ซม.)`);
+  const pr3 = await call(pb, 'y', { nonce: 'y1', now: T0, taps: 10 });
+  ok(Number(pr3[4]) === 300 && Number(pr3[6]) === 0, 'คนที่ไม่ได้แตะขวดพลังไม่ได้ x2');
 
   console.log(failed ? `\n✗ ไม่ผ่าน ${failed} ข้อ` : '\n✓ ผ่านทั้งหมด');
   process.exit(failed ? 1 : 0);

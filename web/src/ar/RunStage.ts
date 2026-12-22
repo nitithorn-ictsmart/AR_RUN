@@ -1,4 +1,4 @@
-import type { BottleType } from '../skills';
+import type { BottleType } from '../bottles';
 import { DEFAULT_AVATAR, drawRunnerBack } from '../avatar';
 
 // ฉากวิ่งบนมือถือแบบ 3D หลอกตา (pseudo-3D) วาดด้วย Canvas 2D อย่างเดียว ไม่ใช้ไลบรารี 3D ให้มือถือรุ่นเก่าไม่หนืด
@@ -27,6 +27,7 @@ const BOTTLE: Record<BottleType, { body: string; cap: string; label?: string }> 
   water: { body: '#4fc3ff', cap: '#1565c0', label: '#ffffff' },
   empty: { body: 'rgba(215,222,232,.55)', cap: '#8a8f98' },
   beer: { body: '#b8741a', cap: '#d4af37', label: '#2e7d32' },
+  power: { body: '#ffd21f', cap: '#ff8a00', label: '#7a3d00' },
 };
 
 /** ลู่ 3 ช่อง: ช่องที่ -1, 0, 1 (ขวดเลือกช่องจาก id ทุกคนเห็นตรงกัน, เราและคนอื่นอยู่ลู่ตามที่เลือกจริง) */
@@ -472,8 +473,9 @@ export class RunStage {
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.translate(x, y);
     ctx.scale(scale, scale);
+    if (type === 'power') { ctx.shadowColor = '#ffe14d'; ctx.shadowBlur = 18; }
     // วงใต้ขวด: เขียว = เก็บ, แดง = อย่าแตะ
-    ctx.strokeStyle = type === 'water' ? '#3ddc97' : '#ff4d6d';
+    ctx.strokeStyle = type === 'water' || type === 'power' ? '#3ddc97' : '#ff4d6d';
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(0, 26, 20, 6, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = c.body;
@@ -485,6 +487,7 @@ export class RunStage {
     ctx.fillStyle = c.cap; ctx.fillRect(-6, -30, 12, 7);
     if (c.label) { ctx.fillStyle = c.label; ctx.fillRect(-11, 2, 22, 10); }
     if (type === 'water') { ctx.fillStyle = '#1565c0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('H₂O', 0, 10); }
+    if (type === 'power') { ctx.shadowBlur = 0; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⚡', 0, 11); }
     ctx.restore();
   }
 

@@ -1,9 +1,9 @@
 'use strict';
-// Backoffice Service :3025 (admin เท่านั้น): ตั้งค่าสนาม (ตาราง bosses เดิม), ควิซ, เริ่ม/หยุดรอบแข่ง, สรุปอันดับ
+// Backoffice Service :3025 (admin เท่านั้น): ตั้งค่าสนาม (ตาราง bosses เดิม), เริ่ม/หยุดรอบแข่ง, สรุปอันดับ
 // สนาม: max_hp = ความยาวสนาม (เมตร), time_limit_sec = เวลาแข่ง
 const {
   createApp, finalize, listen, db, getStore, keys: K, raid: R, requireAuth,
-  intField, strField, HttpError, log, SKILLS, race, config,
+  intField, strField, HttpError, log, race, config,
 } = require('@ar-raid/shared');
 
 const URL_RE = /^(\/[\w\-./]+|https:\/\/[\w\-.:/%?=&]+)$/;
@@ -28,33 +28,14 @@ function trackInput(b = {}) {
   };
 }
 
-function quizInput(q = {}) {
-  if (!Array.isArray(q.choices) || q.choices.length < 2 || q.choices.length > 6) {
-    throw new HttpError(400, 'invalid_input', 'ต้องมีตัวเลือก 2–6 ข้อ');
-  }
-  const choices = q.choices.map((c, i) => strField(c, `ตัวเลือกที่ ${i + 1}`, { max: 200 }));
-  const skill = q.skill ?? 'power';
-  if (!SKILLS.includes(skill)) throw new HttpError(400, 'invalid_input', `skill ต้องเป็น ${SKILLS.join(', ')}`);
-  return {
-    question: strField(q.question, 'คำถาม', { max: 500 }),
-    choices,
-    answerIndex: intField(q.answerIndex, 'เฉลย', { min: 0, max: choices.length - 1 }),
-    skill,
-    isActive: q.isActive === undefined ? true : !!q.isActive,
-  };
-}
-
 const trackRow = (b) => ({
   id: b.id, name: b.name, description: b.description, trackM: Number(b.max_hp), timeLimitSec: b.time_limit_sec,
   modelUrl: b.model_url, mindUrl: b.mind_url, rewardText: b.reward_text, updatedAt: b.updated_at,
   bottleGapMs: b.bottle_gap_ms, defaultBottleGapMs: config.game.bottleGapMs,
 });
-const quizRow = (q) => ({
-  id: q.id, question: q.question, choices: q.choices, answerIndex: q.answer_index, skill: q.skill, isActive: q.is_active,
-});
 
 async function raidSummary(raidId) {
-  const [raid, players, quiz, flags] = await Promise.all([
+  const [raid, players, flags] = await Promise.all([
     db.query(`SELECT r.*, b.name AS track_name, b.reward_text FROM raids r JOIN bosses b ON b.id = r.boss_id WHERE r.id = $1`, [raidId]),
     // ผู้เล่นไม่ได้อยู่ในตาราง employees: ใช้ชื่อที่บันทึกไว้ในแต่ละแถวของ log
     // อันดับ: ถึงเส้นชัยก่อน (เวลาน้อย) มาก่อน แล้วตามด้วยระยะที่วิ่งได้
@@ -71,8 +52,6 @@ async function raidSummary(raidId) {
                 FROM damage_logs WHERE raid_id = $1
                GROUP BY employee_id
                ORDER BY finish_ms ASC NULLS LAST, distance_cm DESC LIMIT 500`, [raidId]),
-    db.query(`SELECT COUNT(*)::int AS attempts, COUNT(*) FILTER (WHERE is_correct)::int AS correct
-                FROM quiz_attempts WHERE raid_id = $1`, [raidId]),
     db.query(`SELECT COUNT(*)::int AS flags, COUNT(DISTINCT employee_id)::int AS flagged_players
                 FROM cheat_flags WHERE raid_id = $1`, [raidId]),
   ]);
@@ -89,7 +68,6 @@ async function raidSummary(raidId) {
       trackM: Number(r.max_hp), startedAt: r.started_at, endsAt: r.ends_at, endedAt: r.ended_at,
     },
     totals: { players: ranking.length, finishers: ranking.filter((p) => p.finishMs !== null).length },
-    quiz: quiz.rows[0],
     cheat: flags.rows[0],
     ranking,
   };
@@ -124,31 +102,6 @@ function buildApp() {
     if (!rows[0]) throw new HttpError(404, 'not_found', 'ไม่พบสนาม');
     res.json(trackRow(rows[0]));
   });
-
-  // ---------- Quizzes ----------
-  app.get('/api/admin/quizzes', async (_req, res) => {
-    const { rows } = await db.query(`SELECT * FROM quizzes ORDER BY id`);
-    res.json(rows.map(quizRow));
-  });
-  app.post('/api/admin/quizzes', async (req, res) => {
-    const q = quizInput(req.body);
-    const { rows } = await db.query(
-      `INSERT INTO quizzes (question, choices, answer_index, skill, is_active) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [q.question, JSON.stringify(q.choices), q.answerIndex, q.skill, q.isActive],
-    );
-    res.status(201).json(quizRow(rows[0]));
-  });
-  app.put('/api/admin/quizzes/:id', async (req, res) => {
-    const id = intField(req.params.id, 'id', { min: 1 });
-    const q = quizInput(req.body);
-    const { rows } = await db.query(
-      `UPDATE quizzes SET question=$2, choices=$3, answer_index=$4, skill=$5, is_active=$6 WHERE id=$1 RETURNING *`,
-      [id, q.question, JSON.stringify(q.choices), q.answerIndex, q.skill, q.isActive],
-    );
-    if (!rows[0]) throw new HttpError(404, 'not_found', 'ไม่พบคำถาม');
-    res.json(quizRow(rows[0]));
-  });
-  // ไม่มีการลบควิซ: ปิดใช้งานด้วย isActive=false แทน เพื่อเก็บ quiz_attempts ไว้
 
   // ---------- Raid control ----------
   app.get('/api/admin/raid', async (_req, res) => {

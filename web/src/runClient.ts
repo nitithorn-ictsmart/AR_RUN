@@ -1,5 +1,5 @@
 import { api, ApiError } from './api';
-import type { BottleType, Skill } from './skills';
+import type { BottleType } from './bottles';
 
 export interface Bottle { id: number; type: BottleType; t: number } // t = เวลาแข่ง (ms) ที่ขวดถึงตัวนักวิ่ง
 export interface RunRules {
@@ -24,7 +24,6 @@ interface TapRes {
   items: ItemResult[]; finished: boolean; finishMs: number | null; rank: number | null; serverNow: number; raceMs: number; bottles: Bottle[];
   nearby?: NearbyRunner[]; lane: number; stunUntil: number; hit: ObstacleHit | null; obstacles: Obstacle[];
 }
-interface SkillRes { nonce: string; mult: number; buffUntil: number }
 
 export interface RunCallbacks {
   onState: (s: RunState) => void;
@@ -68,7 +67,7 @@ export class RunClient {
   private inflightTaps = 0; // ส่งไปแล้วแต่ Server ยังไม่ตอบ: ยังต้องนับในระยะทำนาย ไม่งั้นระยะถอยหลังทุกครั้งที่ส่ง
   private inflightJumps = 0;
   private pendingEvents: ({ type: 'collect'; id: number; t: number; delta: number } | { type: 'jump'; t: number } | { type: 'lane'; lane: number; t: number })[] = [];
-  private skillQueue: { skill: Skill; resolve: (r: SkillRes | null) => void }[] = [];
+  private optBuff = 0; // เวลา x2 ที่คาดไว้จากขวดพลังที่แตะเอง
   private busy = false;
   private stopped = false;
   private needSession = false;
@@ -86,8 +85,6 @@ export class RunClient {
   stop() {
     this.stopped = true;
     clearInterval(this.timer);
-    for (const q of this.skillQueue) q.resolve(null);
-    this.skillQueue = [];
   }
 
   /** เวลาแข่งปัจจุบันโดยประมาณ (ms) ใช้วางตำแหน่งขวด */
@@ -185,13 +182,14 @@ export class RunClient {
   collect(b: Bottle): number | null {
     if (!this.canPress() || this.taken.has(b.id) || this.pendingEvents.length >= MAX_EVENTS) return null;
     this.taken.add(b.id);
+    if (b.type === 'power') { // แสดง x2 ทันที (Server ยืนยันในคำตอบถัดไป)
+      this.optBuff = Math.max(this.optBuff, this.serverNow() + this.rules.powerX2Sec * 1000);
+      this.state = { ...this.state, buffUntil: Math.max(this.state.buffUntil, this.optBuff) };
+      this.cb.onState(this.state);
+    }
     const delta = this.rules.bottleEffect[b.type] ?? 0;
     this.pendingEvents.push({ type: 'collect', id: b.id, t: Math.round(this.raceNow()), delta });
     return delta;
-  }
-
-  useSkill(skill: Skill): Promise<SkillRes | null> {
-    return new Promise((resolve) => this.skillQueue.push({ skill, resolve }));
   }
 
   /** ผู้ดูแลหยุดชั่วคราว/ดำเนินการต่อ (มาจาก WebSocket) */
@@ -241,10 +239,9 @@ export class RunClient {
       }
       return;
     }
-    const skill = this.skillQueue.shift();
     const hasWork = this.pendingTaps + this.pendingJumps + this.pendingEvents.length > 0;
     const since = Date.now() - this.lastSend;
-    if (!skill && !(hasWork && since >= this.rules.sendEveryMs) && since < IDLE_REFRESH_MS) return;
+    if (!(hasWork && since >= this.rules.sendEveryMs) && since < IDLE_REFRESH_MS) return;
 
     this.busy = true;
     this.lastSend = Date.now();
@@ -253,44 +250,35 @@ export class RunClient {
     const sent = this.sentAt;
     this.nonce = null;
     try {
-      if (skill) {
-        const r = await api<SkillRes>('/api/attack/skill', { body: { nonce, skill: skill.skill }, as: 'player' });
-        this.nonce = r.nonce;
-        this.state = { ...this.state, buffUntil: r.buffUntil };
-        skill.resolve(r);
-        this.cb.onState(this.state);
-      } else {
-        const max = this.rules.maxTapsPerRequest;
-        const taps = Math.min(this.pendingTaps, max);
-        const jumps = Math.min(this.pendingJumps, max - taps);
-        const events = this.pendingEvents.splice(0, MAX_EVENTS);
-        this.pendingTaps -= taps;
-        this.pendingJumps -= jumps;
-        this.inflightTaps = taps;
-        this.inflightJumps = jumps;
-        const r = await api<TapRes>('/api/attack/tap', {
-          body: { nonce, taps, jumps, events: events.map((e) => (e.type === 'collect' ? { type: e.type, id: e.id, t: e.t } : e)) }, as: 'player',
-        });
-        this.nonce = r.nonce;
-        const wasFinished = this.finished;
-        this.state = { distanceCm: r.distanceCm, power: r.power, buffUntil: r.buffUntil, finished: r.finished, finishMs: r.finishMs, rank: r.rank };
-        this.sync(r.serverNow, r.raceMs, r.bottles);
-        this.nearby = r.nearby ?? [];
-        this.stunUntil = Math.max(this.stunUntil, r.stunUntil);
-        this.syncObstacles(r.obstacles, r.distanceCm);
-        if (this.hold && this.hold.at < sent) this.hold = null; // Server ตัดสินชุดที่ส่งหลังชนแล้ว
-        if (r.hit) { // Server ตัดสินว่าชน: ถ้าบนจอยังไม่ได้แสดงว่าชน แจ้งตอนนี้
-          if (this.lastHit.id !== r.hit.id || Date.now() - this.lastHit.at > 3000) this.cb.onHit?.({ type: r.hit.type, lostCm: r.hit.lostCm });
-          this.lastHit = { id: r.hit.id, at: Date.now() };
-          this.cleared.delete(r.hit.id);
-        }
-        if (r.items.length) this.cb.onItems?.(r.items);
-        this.cb.onState(this.state);
-        if (!wasFinished && this.finished) this.cb.onFinish?.(this.state);
+      const max = this.rules.maxTapsPerRequest;
+      const taps = Math.min(this.pendingTaps, max);
+      const jumps = Math.min(this.pendingJumps, max - taps);
+      const events = this.pendingEvents.splice(0, MAX_EVENTS);
+      this.pendingTaps -= taps;
+      this.pendingJumps -= jumps;
+      this.inflightTaps = taps;
+      this.inflightJumps = jumps;
+      const r = await api<TapRes>('/api/attack/tap', {
+        body: { nonce, taps, jumps, events: events.map((e) => (e.type === 'collect' ? { type: e.type, id: e.id, t: e.t } : e)) }, as: 'player',
+      });
+      this.nonce = r.nonce;
+      const wasFinished = this.finished;
+      this.state = { distanceCm: r.distanceCm, power: r.power, buffUntil: Math.max(r.buffUntil, this.optBuff), finished: r.finished, finishMs: r.finishMs, rank: r.rank };
+      this.sync(r.serverNow, r.raceMs, r.bottles);
+      this.nearby = r.nearby ?? [];
+      this.stunUntil = Math.max(this.stunUntil, r.stunUntil);
+      this.syncObstacles(r.obstacles, r.distanceCm);
+      if (this.hold && this.hold.at < sent) this.hold = null; // Server ตัดสินชุดที่ส่งหลังชนแล้ว
+      if (r.hit) { // Server ตัดสินว่าชน: ถ้าบนจอยังไม่ได้แสดงว่าชน แจ้งตอนนี้
+        if (this.lastHit.id !== r.hit.id || Date.now() - this.lastHit.at > 3000) this.cb.onHit?.({ type: r.hit.type, lostCm: r.hit.lostCm });
+        this.lastHit = { id: r.hit.id, at: Date.now() };
+        this.cleared.delete(r.hit.id);
       }
+      if (r.items.length) this.cb.onItems?.(r.items);
+      this.cb.onState(this.state);
+      if (!wasFinished && this.finished) this.cb.onFinish?.(this.state);
       if (!this.nonce) { this.stop(); this.cb.onEnded('finished'); }
     } catch (err) {
-      skill?.resolve(null);
       await this.recover(err);
     } finally {
       this.inflightTaps = 0;
@@ -310,11 +298,6 @@ export class RunClient {
       return;
     }
     if (e.code === 'raid_not_active') { this.stop(); this.cb.onEnded(String(e.body.status || 'ended')); return; }
-    if (e.code === 'no_charge' && typeof e.body.nonce === 'string') {
-      this.nonce = e.body.nonce;
-      this.cb.onError(e.message);
-      return;
-    }
     if (e.status === 401) { this.stop(); this.cb.onEnded('logged_out'); return; }
     if (e.status !== 409) this.cb.onError(e.message);
     // bad_nonce / เน็ตหลุด / 429: รอเล็กน้อยแล้วเปิด session ใหม่

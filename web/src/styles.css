@@ -107,11 +107,6 @@ textarea { min-height: 4em; resize: vertical; }
 .overlay { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 1em; background: #000b; }
 .overlay .card { width: min(420px, 100%); text-align: center; display: flex; flex-direction: column; gap: .5em; }
 .end.victory h1 { color: var(--gold); }
-.quiz-card h3 { font-size: 1.15em; }
-.choices { display: grid; gap: .5em; }
-.choice { text-align: left; }
-.choice.correct { background: #1f7a4d; }
-.choice.wrong { background: #8b1e2d; }
 .toast { position: fixed; z-index: 20; left: 50%; bottom: 8em; transform: translateX(-50%); background: #000d; padding: .6em 1em; border-radius: 999px; max-width: 90vw; text-align: center; }
 
 /* ---------- จอทีวี ---------- */
@@ -222,7 +217,7 @@ hr { border: 0; border-top: 1px solid #ffffff15; margin: 1em 0; }
 .power b { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .buff.power { background: #8a6d00; box-shadow: 0 0 10px var(--ult); }
 .bottle-hint { position: absolute; z-index: 4; left: 50%; top: 28%; transform: translateX(-50%); pointer-events: none; background: #0008; padding: .3em .8em; border-radius: 999px; font-size: .8em; opacity: .8; white-space: nowrap; }
-.controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr .9fr 1fr; gap: .6em; align-items: end;
+.controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: .6em; align-items: end;
   padding: .8em .8em calc(env(safe-area-inset-bottom) + .8em); background: linear-gradient(transparent, #000c); }
 .pad { height: min(3.4em, 18vh); border-radius: 1.2em; font-size: 2.2em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1em;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .05s; }
@@ -230,8 +225,6 @@ hr { border: 0; border-top: 1px solid #ffffff15; margin: 1em 0; }
 .pad.runbtn { background: linear-gradient(160deg, #3ddc97, #14895a); box-shadow: 0 6px 0 #0b5a3a; }
 .pad.jump { background: linear-gradient(160deg, #35e0ff, #1f6feb); box-shadow: 0 6px 0 #123f8c; }
 .pad.hit { transform: translateY(4px) scale(.97); box-shadow: none; }
-.skill-btn.power { min-height: 5em; }
-.skill-btn.ready.power { background: linear-gradient(135deg, #fff066, #ffb800); color: #2a1a00; box-shadow: 0 0 24px var(--ult); animation: pulse .8s infinite; }
 .floater.good { color: #7df3ff; text-shadow: 0 0 10px #35e0ff, 0 2px 4px #000; }
 .floater.bad { color: #ff8a8a; text-shadow: 0 0 10px #ff4d6d, 0 2px 4px #000; }
 .floater.miss { color: #ccc; font-size: 1em; }

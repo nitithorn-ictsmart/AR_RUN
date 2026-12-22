@@ -17,7 +17,7 @@ const svc = (name, dir, port, extra = {}) => ({
 module.exports = {
   apps: [
     svc('run-auth', 'auth-service', 3021),
-    svc('run-course', 'boss-service', 3022), // Course & Quiz (ชื่อโฟลเดอร์สืบทอดมา)
+    svc('run-course', 'boss-service', 3022), // Course (ชื่อโฟลเดอร์สืบทอดมา)
     // Run Service: cluster 2 instance (state ทั้งหมดอยู่ใน Redis, ชุดกดประมวลผลใน Lua ครั้งเดียว)
     svc('run-run', 'attack-service', 3023, { instances: 2, exec_mode: 'cluster', max_memory_restart: '350M' }),
     // ต้องมี instance เดียว: ตัดจบรอบเมื่อหมดเวลา และถือ WebSocket ของทุกจอ

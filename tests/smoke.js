@@ -157,33 +157,6 @@ async function main() {
   ok(r.status === 200 && r.body.gainedCm === want, `Power ${expectPower} → วิ่ง 5 ครั้ง = ${r.body.gainedCm} ซม. (คาดไว้ ${want}, x${r.body.mult})`);
   nonce = r.body.nonce;
 
-  // --- ควิซ → Power x2
-  const { body: quizzes } = await call('admin', '/api/admin/quizzes', { token: admin });
-  ok(quizzes.filter((x) => x.isActive && x.skill === 'power').length >= 30, `ควิซชาร์จ Power x2 อย่างน้อย 30 ข้อ (${quizzes.length})`);
-  r = await call('attack', '/api/attack/skill', { method: 'POST', token: p1, body: { nonce, skill: 'power' } });
-  ok(r.status === 403 && r.body.error === 'no_charge', 'ใช้ Power x2 โดยไม่ชาร์จไม่ได้');
-  nonce = r.body.nonce;
-  r = await call('attack', '/api/attack/skill', { method: 'POST', token: p1, body: { nonce, skill: 'ultimate' } });
-  ok(r.status === 400, 'สกิลของเกมเดิมใช้ไม่ได้แล้ว');
-  r = await call('attack', '/api/attack/session', { method: 'POST', token: p1 });
-  nonce = r.body.nonce;
-  r = await call('boss', '/api/boss/quiz?skill=nope', { token: p1 });
-  ok(r.status === 400, 'ขอควิซของสกิลที่ไม่มีไม่ได้');
-  const q = await call('boss', '/api/boss/quiz?skill=power', { token: p1 });
-  ok(q.status === 200 && q.body.skill === 'power' && !('answerIndex' in q.body), 'ได้ควิซ (ไม่มีเฉลยติดมา)');
-  r = await call('boss', '/api/boss/quiz', { token: p1 });
-  ok(r.status === 429, 'ควิซติด cooldown');
-  const ans = quizzes.find((x) => x.id === q.body.quizId).answerIndex;
-  r = await call('boss', '/api/boss/quiz/answer', { method: 'POST', token: p1, body: { quizId: q.body.quizId, answerIndex: ans } });
-  ok(r.status === 200 && r.body.correct && r.body.charged && r.body.skill === 'power', 'ตอบถูก → ชาร์จ Power x2');
-  r = await call('attack', '/api/attack/skill', { method: 'POST', token: p1, body: { nonce, skill: 'power' } });
-  ok(r.status === 200 && r.body.mult === G.powerX2Mult && r.body.buffUntil > Date.now(), `ใช้ Power x${r.body.mult} นาน ${Math.round((r.body.buffUntil - Date.now()) / 1000)} วิ`);
-  nonce = r.body.nonce;
-  await sleep(700);
-  r = await call('attack', '/api/attack/tap', { method: 'POST', token: p1, body: { nonce, taps: 5 } });
-  const want2 = Math.round(5 * G.tapCm * Math.min(G.maxSpeedMult, mult(expectPower) * G.powerX2Mult));
-  ok(r.status === 200 && r.body.gainedCm === want2 && r.body.buffUntil > Date.now(), `วิ่ง 5 ครั้งตอน Power x2 = ${r.body.gainedCm} ซม. (คาดไว้ ${want2})`);
-  nonce = r.body.nonce;
   r = await join(`Smoke P2 ${run}`, dev(2), '2-5-3');
   ok(r.status === 200 && r.body.user.avatar === '2-5-3', 'เลือกตัวละครตอนเข้าเล่น');
   const p2 = r.body.token;
@@ -191,17 +164,11 @@ async function main() {
   let s2 = await call('attack', '/api/attack/session', { method: 'POST', token: p2 });
   let n2 = s2.body.nonce;
   r = await call('attack', '/api/attack/tap', { method: 'POST', token: p2, body: { nonce: n2, taps: 5 } });
-  ok(r.status === 200 && r.body.gainedCm === 5 * G.tapCm && r.body.rank === 2, `Power x2 ไม่ส่งผลกับคนอื่น และคนที่ 2 อยู่อันดับ ${r.body.rank}`);
+  ok(r.status === 200 && r.body.gainedCm === 5 * G.tapCm && r.body.rank === 2, `คนที่ 2 อยู่อันดับ ${r.body.rank}`);
   const near1 = r.body.nearby?.find((x) => x.id === p1Id);
   ok(near1 && near1.avatar === '0-0-0' && near1.name === `Smoke P1 ${run}` && near1.distanceCm > r.body.distanceCm
     && !r.body.nearby.some((x) => x.id === p2Id), 'tap ส่งนักวิ่งที่อยู่ใกล้ (ระยะ ตัวละคร ชื่อ) ไม่รวมตัวเอง');
   n2 = r.body.nonce;
-  // Power x2 หมดอายุเอง (TTL ใน Redis)
-  await sleep(G.powerX2Sec * 1000 + 300);
-  r = await call('attack', '/api/attack/tap', { method: 'POST', token: p1, body: { nonce, taps: 3 } });
-  ok(r.status === 200 && r.body.buffUntil === 0 && r.body.mult === mult(expectPower), `Power x2 หมดอายุหลัง ${G.powerX2Sec} วิ (กลับเป็น x${r.body.mult})`);
-  nonce = r.body.nonce;
-
   // --- หยุดชั่วคราว / ดำเนินการต่อ (นาฬิกาแข่งต้องหยุด)
   r = await call('admin', '/api/admin/raid/pause', { method: 'POST', token: admin });
   ok(r.status === 200, 'หยุดชั่วคราว');
@@ -251,7 +218,6 @@ async function main() {
   ok(snap?.players === 3 && snap.finishers === 2 && snap.spread.reduce((a, b) => a + b, 0) === 3 && snap.spread.at(-1) === 2,
     `snapshot: ${snap?.players} คน, ถึงแล้ว ${snap?.finishers}, กระจาย [${snap?.spread}]`);
   ok(events.filter((e) => e.type === 'finish').map((e) => e.rank).join() === '1,2', 'TV ได้ event finish ตามลำดับ');
-  ok(events.some((e) => e.type === 'power_x2' && e.empId === p1Id), 'TV ได้ event power_x2');
   ok(snap?.top?.every((t) => Number.isInteger(t.power)), `snapshot Top 10 มี Power Level (${snap?.top?.map((t) => t.power)})`);
 
   // --- สิ้นสุดรอบ + สรุปผล
@@ -266,12 +232,12 @@ async function main() {
   const top = r.body.ranking?.[0];
   ok(r.status === 200 && r.body.raid.status === 'stopped' && r.body.totals.players === 3 && r.body.totals.finishers === 2,
     `สรุปผล: ${r.body.raid?.status}, ${r.body.totals?.players} คน, ถึงเส้นชัย ${r.body.totals?.finishers}`);
-  ok(top?.name === `Smoke P1 ${run}` && top.distanceM === TRACK_M && top.finishMs > 0 && top.jumps > 0 && top.powerX2 === 1
+  ok(top?.name === `Smoke P1 ${run}` && top.distanceM === TRACK_M && top.finishMs > 0 && top.jumps > 0
     && top.water + top.empty + top.beer === 1, `อันดับ 1 ในสรุป: ${top?.name} ${top?.distanceM} ม. ขวด ${top?.water}/${top?.empty}/${top?.beer}`);
-  ok(r.body.cheat.flags >= 2, `บันทึก cheat flag (${r.body.cheat.flags}: bot + nonce ซ้ำ + สกิลไม่ชาร์จ)`);
+  ok(r.body.cheat.flags >= 2, `บันทึก cheat flag (${r.body.cheat.flags}: bot + nonce ซ้ำ)`);
   r = await call('admin', `/api/admin/raids/${raidId}/flags`, { token: admin });
   const reasons = new Set(r.body.map((f) => f.reason));
-  ok(['tap_rate_exceeded', 'bad_nonce', 't_backwards', 'skill_without_charge'].every((x) => reasons.has(x)), `รายการต้องสงสัย: ${[...reasons].join(', ')}`);
+  ok(['tap_rate_exceeded', 'bad_nonce', 't_backwards'].every((x) => reasons.has(x)), `รายการต้องสงสัย: ${[...reasons].join(', ')}`);
   ws.close();
 
   // --- เริ่มรอบใหม่: ระยะ/Power เริ่มใหม่ | สิ้นสุดขณะหยุดชั่วคราว

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Skill } from './skills';
 
 export type RaceStatus = 'idle' | 'running' | 'paused' | 'finished' | 'stopped';
 export interface TopEntry { rank: number; empId: number; name: string; avatar?: string; distanceM: number; finishMs: number | null; power: number; x2: boolean; stunned?: boolean }
@@ -29,7 +28,7 @@ export type RaceEvent =
   | { type: 'raid_resume'; raidId: number; endsAt: number }
   | { type: 'race_end'; raidId: number; status: RaceStatus; podium: PodiumEntry[] }
   | { type: 'finish'; raidId: number; empId: number; name: string; rank: number; timeMs: number }
-  | { type: 'power_x2'; raidId: number; empId: number; name: string; skill: Skill; mult: number; until: number };
+  | { type: 'power_x2'; raidId: number; empId: number; name: string; mult: number; until: number };
 
 // ต่อ WebSocket ไปที่ raid-status พร้อม reconnect อัตโนมัติ
 // clockOffset = serverTime - Date.now() ใช้นับเวลาถอยหลังให้ตรงกับ server

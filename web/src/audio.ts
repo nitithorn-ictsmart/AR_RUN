@@ -2,13 +2,13 @@
 // เบราว์เซอร์ไม่ให้เล่นเสียงจนกว่าผู้ใช้จะแตะ → เรียก unlock() ตอนกดปุ่ม (มือถือ: ปุ่มเริ่มเล่น, ทีวี: ปุ่ม "แตะเพื่อเปิดเสียง")
 const BASE = '/assets/audio/';
 
-export type Sfx = 'tap' | 'critical' | 'ultimate' | 'overdrive' | 'rally' | 'ready' | 'right' | 'wrong' | 'quiz';
+export type Sfx = 'tap' | 'critical' | 'ultimate' | 'overdrive' | 'rally' | 'ready' | 'right' | 'wrong';
 export type Jingle = 'victory' | 'fail';
 export type Track = 'main' | 'climax';
-const BUFFERS: (Sfx | Jingle)[] = ['tap', 'critical', 'ultimate', 'overdrive', 'rally', 'ready', 'right', 'wrong', 'quiz', 'victory', 'fail'];
+const BUFFERS: (Sfx | Jingle)[] = ['tap', 'critical', 'ultimate', 'overdrive', 'rally', 'ready', 'right', 'wrong', 'victory', 'fail'];
 const FILE: Record<Sfx | Jingle | Track, string> = {
   tap: 'sfx-tap', critical: 'sfx-critical', ultimate: 'sfx-ultimate', overdrive: 'sfx-overdrive', rally: 'sfx-rally',
-  ready: 'sfx-ready', right: 'sfx-right', wrong: 'sfx-wrong', quiz: 'sfx-quiz',
+  ready: 'sfx-ready', right: 'sfx-right', wrong: 'sfx-wrong',
   victory: 'victory', fail: 'fail', main: 'bgm-main', climax: 'bgm-climax',
 };
 const MUSIC_VOLUME = 0.5;

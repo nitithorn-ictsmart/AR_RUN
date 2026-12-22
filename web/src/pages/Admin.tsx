@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { type Skill } from '../skills';
 import { api, ApiError, fmt, fmtTime, session, type User } from '../api';
 import { fmtRace, raceNowOf, useNow, useRaidStatus } from '../useRaidStatus';
 import Login from './Login';
@@ -7,13 +6,11 @@ import Login from './Login';
 // ตาราง bosses เดิม = สนามแข่ง (trackM = ความยาวเป็นเมตร)
 interface Track { id: number; name: string; description: string | null; trackM: number; timeLimitSec: number; modelUrl: string; mindUrl: string; rewardText: string | null; bottleGapMs: number | null; defaultBottleGapMs?: number }
 interface Flag { id: number; reason: string; meta: Record<string, unknown> | null; created_at: string; player_name: string | null; employee_id: number }
-interface Quiz { id: number; question: string; choices: string[]; answerIndex: number; skill: Skill; isActive: boolean }
 interface RaidHistory { id: number; status: string; track_m: number; started_at: string; ended_at: string | null; track_name: string }
 interface RankRow { rank: number; name: string; distanceM: number; finishMs: number | null; taps: number; jumps: number; water: number; empty: number; beer: number; powerX2: number; hits: number }
 interface Summary {
   raid: { id: number; trackName: string; status: string; trackM: number; startedAt: string; endedAt: string | null; rewardText: string | null };
   totals: { players: number; finishers: number };
-  quiz: { attempts: number; correct: number };
   cheat: { flags: number; flagged_players: number };
   ranking: RankRow[];
 }
@@ -21,22 +18,21 @@ interface Summary {
 const FLAG_TH: Record<string, string> = {
   tap_rate_exceeded: 'กดเร็วเกินเพดาน', cap_sustained: 'ชนเพดานต่อเนื่องนาน', bad_nonce: 'nonce ผิด/ใช้ซ้ำ',
   bottle_before_visible: 'แตะขวดก่อนเข้าจอ', perfect_bottles: 'เก็บน้ำแม่นเกินมนุษย์', t_backwards: 'เวลา event ย้อนกลับ',
-  skill_without_charge: 'ใช้ Power ×2 โดยไม่ชาร์จ',
 };
 const STATUS_TH: Record<string, string> = { running: 'กำลังแข่ง', paused: 'หยุดชั่วคราว', finished: 'จบ', stopped: 'สิ้นสุด', idle: 'ว่าง' };
 
 export default function Admin() {
   const [user, setUser] = useState<User | null>(() => session.get('admin')?.user ?? null);
-  const [tab, setTab] = useState<'raid' | 'tracks' | 'quizzes'>('raid');
+  const [tab, setTab] = useState<'raid' | 'tracks'>('raid');
   if (!user) return <Login role="admin" onDone={setUser} />;
   const logout = () => { session.clear('admin'); setUser(null); };
   return (
     <div className="admin">
       <nav className="admin-nav">
         <b>🏃 Run Admin</b>
-        {(['raid', 'tracks', 'quizzes'] as const).map((t) => (
+        {(['raid', 'tracks'] as const).map((t) => (
           <button key={t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
-            {{ raid: 'ควบคุมการแข่ง', tracks: 'สนาม', quizzes: 'ควิซ' }[t]}
+            {{ raid: 'ควบคุมการแข่ง', tracks: 'สนาม' }[t]}
           </button>
         ))}
         <span className="spacer" />
@@ -46,7 +42,6 @@ export default function Admin() {
       <div className="admin-body">
         {tab === 'raid' && <RaidPanel onAuthError={logout} />}
         {tab === 'tracks' && <TrackPanel />}
-        {tab === 'quizzes' && <QuizPanel />}
       </div>
     </div>
   );
@@ -201,7 +196,6 @@ function RaidPanel({ onAuthError }: { onAuthError: () => void }) {
               <div className="stats">
                 <div><b>{fmt(summary.totals.players)}</b><span>นักวิ่ง</span></div>
                 <div><b>{fmt(summary.totals.finishers)}</b><span>ถึงเส้นชัย</span></div>
-                <div><b>{summary.quiz.correct}/{summary.quiz.attempts}</b><span>ควิซถูก</span></div>
                 <div><b>{summary.cheat.flags}</b><span>ธงโกง ({summary.cheat.flagged_players} คน)</span></div>
               </div>
               {summary.raid.rewardText && <p>🎁 รางวัล: {summary.raid.rewardText}</p>}
@@ -279,70 +273,6 @@ function TrackPanel() {
               onChange={(e) => set('bottleGapMs', e.target.value === '' ? null : Math.round(Number(e.target.value) * 1000))} /></label>
           <p className="muted small">แนะนำ 200 ม. / 120 วินาที: คนทั่วไป ~7 ครั้ง/วินาที (วิ่ง 0.3 ม. + กระโดด 0.4 ม.) ≈ 2.3 ม./วินาที ถึงเส้นชัยราว 87 วินาที ปรับหลังซ้อม (Blueprint 1.2.1)</p>
           <label>รางวัล<input value={edit.rewardText ?? ''} onChange={(e) => set('rewardText', e.target.value)} maxLength={300} /></label>
-          {error && <div className="error">{error}</div>}
-          <div className="row"><button className="btn primary" disabled={busy}>บันทึก</button><button type="button" className="btn" onClick={() => setEdit(null)}>ยกเลิก</button></div>
-        </form>
-      )}
-    </div>
-  );
-}
-
-const emptyQuiz: Omit<Quiz, 'id'> = { question: '', choices: ['', '', '', ''], answerIndex: 0, skill: 'power', isActive: true };
-
-function QuizPanel() {
-  const [list, setList] = useState<Quiz[]>([]);
-  const [edit, setEdit] = useState<(Omit<Quiz, 'id'> & { id?: number }) | null>(null);
-  const { error, busy, run } = useAsync();
-  const load = useCallback(() => run(async () => setList(await api<Quiz[]>('/api/admin/quizzes', { as: 'admin' }))), [run]);
-  useEffect(() => { void load(); }, [load]);
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (!edit) return;
-    const { id, ...rest } = edit;
-    const kept = rest.choices.map((c, i) => ({ c: c.trim(), i })).filter((x) => x.c);
-    const answerIndex = kept.findIndex((x) => x.i === rest.answerIndex);
-    const ok = await run(async () => {
-      if (answerIndex < 0) throw new Error('ตัวเลือกที่เป็นเฉลยต้องไม่ว่าง');
-      await api(id ? `/api/admin/quizzes/${id}` : '/api/admin/quizzes', {
-        method: id ? 'PUT' : 'POST', body: { ...rest, choices: kept.map((x) => x.c), answerIndex }, as: 'admin',
-      });
-      return true;
-    });
-    if (ok) { setEdit(null); void load(); }
-  }
-  const toggle = (q: Quiz) => run(async () => {
-    await api(`/api/admin/quizzes/${q.id}`, { method: 'PUT', body: { ...q, isActive: !q.isActive }, as: 'admin' });
-    await load();
-  });
-
-  return (
-    <div className="grid2">
-      <section className="card">
-        <h2>คลังควิซ <button className="btn small" onClick={() => setEdit({ ...emptyQuiz, choices: ['', '', '', ''] })}>+ เพิ่ม</button></h2>
-        <table><tbody>
-          {list.map((q) => (
-            <tr key={q.id} className={q.isActive ? '' : 'inactive'}>
-              <td>{q.id}</td><td>{q.question}<div className="muted small">เฉลย: {q.choices[q.answerIndex]}</div></td>
-                            <td><button className="btn link small" onClick={() => setEdit({ ...q })}>แก้ไข</button>
-                <button className="btn link small" onClick={() => toggle(q)}>{q.isActive ? 'ปิด' : 'เปิด'}</button></td>
-            </tr>
-          ))}
-        </tbody></table>
-      </section>
-      {edit && (
-        <form className="card" onSubmit={save}>
-          <h2>{edit.id ? `แก้ไขควิซ #${edit.id}` : 'เพิ่มควิซ'}</h2>
-          <label>คำถาม<textarea value={edit.question} onChange={(e) => setEdit({ ...edit, question: e.target.value })} required maxLength={500} /></label>
-          {edit.choices.map((c, i) => (
-            <label key={i} className="choice-row">
-              <input type="radio" name="ans" checked={edit.answerIndex === i} onChange={() => setEdit({ ...edit, answerIndex: i })} />
-              <input value={c} placeholder={`ตัวเลือก ${i + 1}`} maxLength={200}
-                onChange={(e) => setEdit({ ...edit, choices: edit.choices.map((x, j) => (j === i ? e.target.value : x)) })} />
-            </label>
-          ))}
-          <p className="muted small">เลือกวงกลมหน้าคำตอบที่ถูก (ใส่ได้ 2–6 ตัวเลือก ช่องว่างจะถูกตัดออก)</p>
-          <p className="muted small">ตอบถูก = ได้ชาร์จ Power ×2 (ทุกข้อใช้สกิลเดียวกัน)</p>
           {error && <div className="error">{error}</div>}
           <div className="row"><button className="btn primary" disabled={busy}>บันทึก</button><button type="button" className="btn" onClick={() => setEdit(null)}>ยกเลิก</button></div>
         </form>

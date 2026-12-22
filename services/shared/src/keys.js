@@ -21,15 +21,11 @@ const keys = {
   nonce: (raidId, empId) => `raid:${raidId}:nonce:${empId}`,
   flagOnce: (empId, reason) => `flag:${empId}:${reason}`,
   loginFail: (code) => `login:fail:${code}`,
-  quizPending: (empId) => `quiz:pending:${empId}`,
-  quizCooldown: (empId) => `quiz:cd:${empId}`,
-  charge: (raidId, empId, skill) => `raid:${raidId}:charge:${empId}:${skill}`,
   // Power x2: ค่า = เวลาหมดฤทธิ์ (ms) และมี TTL เท่ากัน
   buff: (raidId, empId) => `raid:${raidId}:buff:${empId}`,
   // ผู้เล่นไม่ได้อยู่ใน PostgreSQL: id มาจากตัวนับ และชื่อถูกจองไว้ใน Redis (ห้ามซ้ำ)
   playerSeq: 'player:seq',
   playerName: (nameKey) => `player:name:${nameKey}`, // ค่า = "id:sha256(deviceKey)"
-  quizSeen: (raidId, empId) => `raid:${raidId}:quizseen:${empId}`, // SET ของ quiz id ที่คนนี้เจอแล้ว
 };
 
 // ใส่ prefix ให้ทุกค่า: string ต่อหน้าตรง ๆ, function ครอบผลลัพธ์

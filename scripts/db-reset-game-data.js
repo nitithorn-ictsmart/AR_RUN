@@ -12,7 +12,7 @@ async function main() {
     return;
   }
   await db.tx(async (c) => {
-    await c.query('TRUNCATE damage_logs, quiz_attempts, cheat_flags, raids');
+    await c.query('TRUNCATE damage_logs, cheat_flags, raids');
     const b = await c.query(`DELETE FROM bosses WHERE name IN ('Smoke Track', 'Smoke Boss') OR name LIKE 'Load Test %'`);
     console.log(`✓ ล้างผลการเล่น, ลบสนามทดสอบ ${b.rowCount} สนาม`);
     if (process.argv.includes('--fake-employees')) {
