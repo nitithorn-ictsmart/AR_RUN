@@ -45,8 +45,10 @@ export class RunStage {
   private travelMs = 2000;
   private trackM = 200;
   private avatar = DEFAULT_AVATAR;
-  // นักวิ่งที่อยู่ใกล้: ระยะที่แสดงเลื่อนนุ่ม ๆ เข้าหาค่าจาก Server (Server ส่งมาเป็นช่วง ๆ)
-  private ghosts = new Map<number, StageRunner & { shownM: number; lastM: number; speed: number; phase: number }>();
+  // นักวิ่งที่อยู่ใกล้: เก็บเป็น "ห่างจากเราเท่าไร" ตามค่าของ Server (offsetM) แล้ววาดเทียบกับตำแหน่งที่เราเห็นบนจอ
+  // ตำแหน่งของเราบนจอนำหน้าค่าใน Server (รวมการกดที่ยังไม่ได้ส่ง) ถ้าเทียบระยะของคนอื่นกับจอตรง ๆ
+  // คนที่วิ่งเท่ากันจะดูช้ากว่าเราตลอด (ช้าประมาณรอบการส่ง 1 วินาที)
+  private ghosts = new Map<number, StageRunner & { offsetM: number; shownOffM: number; lastM: number; speed: number; phase: number }>();
 
   private constructor(private container: HTMLElement, private mode: StageMode) {}
 
@@ -99,14 +101,15 @@ export class RunStage {
   setDistance(m: number) { this.distanceM = m; }
   setPower(level: number, x2: boolean) { this.power = level; this.x2 = x2; }
 
-  /** นักวิ่งที่อยู่ใกล้ชุดล่าสุดจาก Server (คนที่ไม่อยู่ในชุดแล้วหายไป) */
-  setNearby(list: StageRunner[]) {
+  /** นักวิ่งที่อยู่ใกล้ชุดล่าสุดจาก Server + ระยะของเราใน Server จากคำตอบเดียวกัน (คนที่ไม่อยู่ในชุดแล้วหายไป) */
+  setNearby(list: StageRunner[], myServerCm: number) {
     const seen = new Set<number>();
     for (const r of list) {
       seen.add(r.id);
+      const offsetM = (r.distanceCm - myServerCm) / 100;
       const g = this.ghosts.get(r.id);
-      if (g) Object.assign(g, r);
-      else this.ghosts.set(r.id, { ...r, shownM: r.distanceCm / 100, lastM: r.distanceCm / 100, speed: 0, phase: r.id });
+      if (g) Object.assign(g, r, { offsetM });
+      else this.ghosts.set(r.id, { ...r, offsetM, shownOffM: offsetM, lastM: this.distanceM + offsetM, speed: 0, phase: r.id });
     }
     for (const id of this.ghosts.keys()) if (!seen.has(id)) this.ghosts.delete(id);
   }
@@ -205,13 +208,13 @@ export class RunStage {
     // นักวิ่งคนอื่นที่อยู่ใกล้: เงาจาง ๆ บนลู่ด้านใน พร้อมชื่อ
     ctx.font = 'bold 11px system-ui, sans-serif';
     for (const g of this.ghosts.values()) {
-      const target = g.distanceCm / 100;
-      g.shownM += (target - g.shownM) * Math.min(1, dt * 3);
-      const v = dt > 0 ? (g.shownM - g.lastM) / dt : 0;
-      g.lastM = g.shownM;
+      g.shownOffM += (g.offsetM - g.shownOffM) * Math.min(1, dt * 3);
+      const shownM = Math.min(this.trackM, this.distanceM + g.shownOffM);
+      const v = dt > 0 ? (shownM - g.lastM) / dt : 0;
+      g.lastM = shownM;
       g.speed += (Math.max(0, Math.min(v, 15)) - g.speed) * Math.min(1, dt * 4);
       g.phase += dt * (3 + g.speed * 3.2);
-      const x = rx + (g.shownM - this.distanceM) * PX_PER_M;
+      const x = rx + (shownM - this.distanceM) * PX_PER_M;
       if (x < -40 || x > w + 40) continue;
       ctx.save();
       ctx.globalAlpha = GHOST_ALPHA;

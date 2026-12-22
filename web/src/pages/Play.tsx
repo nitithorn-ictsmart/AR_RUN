@@ -88,7 +88,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         s.setDistance(c.displayCm() / 100);
         s.setPower(c.predictedPower(), c.state.buffUntil > c.serverNow());
         s.syncBottles([...c.bottles.values()], c.taken);
-        s.setNearby(c.nearby);
+        s.setNearby(c.nearby, c.state.distanceCm);
       }
       raf = requestAnimationFrame(loop);
     };
