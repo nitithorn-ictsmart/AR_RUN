@@ -178,17 +178,6 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
     navigator.vibrate?.(6);
   }
 
-  // ปัดซ้าย/ขวาบนฉาก = เปลี่ยนลู่ | แตะเฉย ๆ = เก็บขวดที่อยู่ใกล้จุดแตะ (Server ตรวจซ้ำว่าขวดอยู่บนจอจริงตามเวลาแข่ง)
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
-  function onStageDown(e: PointerEvent<HTMLDivElement>) { swipeStart.current = { x: e.clientX, y: e.clientY }; }
-  function onStageUp(e: PointerEvent<HTMLDivElement>) {
-    const st = swipeStart.current;
-    swipeStart.current = null;
-    if (!st) return;
-    const dx = e.clientX - st.x, dy = e.clientY - st.y;
-    if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.5) changeLane(dx > 0 ? 1 : -1);
-    else if (Math.hypot(dx, dy) < 16) onStageTap(e);
-  }
   function changeLane(dir: -1 | 1) {
     if (client.current?.changeLane(dir)) { audio.play('tap', 0.3, 1.2); navigator.vibrate?.(8); }
   }
@@ -244,7 +233,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   return (
     <div className="play run">
-      <div ref={stageEl} className={`stage ${playing || phase === 'starting' ? 'on' : ''} ${mode}`} onPointerDown={onStageDown} onPointerUp={onStageUp} />
+      <div ref={stageEl} className={`stage ${playing || phase === 'starting' ? 'on' : ''} ${mode}`} onPointerDown={onStageTap} />
 
       {/* HUD */}
       <div className="hud">
@@ -277,12 +266,16 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         <div className="feed">{feed.map((f, i) => <div key={i}>{f}</div>)}</div>
       </div>
 
-      {playing && !finished && <div className="bottle-hint">แตะ 💧 เพิ่มพลัง · ⚡ = ×2 · ปัดซ้าย/ขวา เปลี่ยนลู่ · 🦘 กระโดดรั้ว (สูง = 2 ครั้ง)</div>}
+      {playing && !finished && <div className="bottle-hint">แตะ 💧 เพิ่มพลัง · ⚡ = ×2 · ◀ ▶ เปลี่ยนลู่ · 🦘 กระโดดรั้ว (สูง = 2 ครั้ง)</div>}
       {floaters.map((f) => <div key={f.id} className={`floater ${f.cls}`} style={{ left: f.x, top: f.y }}>{f.text}</div>)}
 
-      {/* ปุ่มควบคุม: ซ้าย = กระโดด, ขวา = วิ่ง */}
+      {/* ปุ่มควบคุม: ซ้าย = ◀ ลู่ซ้าย + กระโดด, ขวา = ▶ ลู่ขวา + วิ่ง */}
       {playing && (
         <div className="controls">
+          <button className="btn lane-btn" disabled={finished || paused} onPointerDown={(e) => { e.preventDefault(); changeLane(-1); }}
+            onContextMenu={(e) => e.preventDefault()}>◀<small>ลู่ซ้าย</small></button>
+          <button className="btn lane-btn" disabled={finished || paused} onPointerDown={(e) => { e.preventDefault(); changeLane(1); }}
+            onContextMenu={(e) => e.preventDefault()}>▶<small>ลู่ขวา</small></button>
           <button className={`btn pad jump ${pressed === 'jump' ? 'hit' : ''}`} disabled={finished || paused}
             onPointerDown={(e) => press('jump', e)} onPointerUp={() => setPressed(null)} onPointerLeave={() => setPressed(null)}
             onContextMenu={(e) => e.preventDefault()}>
@@ -314,11 +307,11 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
                 <p className="muted">วิ่ง {track.trackM} ม. ใครถึงเส้นชัยก่อนชนะ</p>
                 {track.rewardText && <p>🎁 รางวัล: {track.rewardText}</p>}
                 <ul className="howto">
-                  <li>🏃 กดปุ่ม <b>วิ่ง</b> / 🦘 <b>กระโดด</b> รัว ๆ เพื่อไปข้างหน้า</li>
+                  <li>🏃 เริ่มแล้วนักวิ่งจะวิ่งเบา ๆ เอง · กดปุ่ม <b>วิ่ง</b> / 🦘 <b>กระโดด</b> รัว ๆ เพื่อเร่งความเร็ว</li>
                   <li>💧 แตะขวดน้ำ = Power +1 (เร็วขึ้น)</li>
                   <li>🫙 ขวดเปล่า −1 · 🍺 ขวดเบียร์ −2 อย่าเผลอแตะ!</li>
                   <li>🚧 รั้วเตี้ย 🦘 กระโดด 1 ครั้ง · รั้วสูง กระโดด 2 ครั้งติดกัน</li>
-                  <li>🧱 กำแพงกระโดดไม่พ้น ปัดซ้าย/ขวาไปลู่ที่โล่ง · ชนแล้วถอยและสะดุด</li>
+                  <li>🧱 กำแพงกระโดดไม่พ้น กดปุ่ม ◀ ▶ ไปลู่ที่โล่ง · ชนแล้วถอยและสะดุด</li>
                   <li>⚡ แตะขวดพลัง ได้ Power ×2 ชั่วคราว</li>
                 </ul>
                 {stageError && <div className="error">{stageError}</div>}

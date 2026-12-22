@@ -16,7 +16,7 @@ const {
 const G = config.game;
 const MAX_EVENTS = 30; // แตะขวด + กระโดด + เปลี่ยนลู่ รวมกันใน 1 ชุด (ส่งทุก 1 วินาที คนกดได้ไม่เกินนี้)
 const RULES = {
-  tapCm: G.tapCm, jumpCm: G.jumpCm, sendEveryMs: G.tapSendEveryMs, maxTapsPerRequest: G.maxTapsPerRequest,
+  tapCm: G.tapCm, jumpCm: G.jumpCm, autoRunCm: G.autoRunCm, sendEveryMs: G.tapSendEveryMs, maxTapsPerRequest: G.maxTapsPerRequest,
   maxTapsPerSec: G.maxTapsPerSec, maxJumpsPerSec: G.maxJumpsPerSec,
   powerStart: G.powerStart, powerMax: G.powerMax, powerStep: G.powerStep, maxSpeedMult: G.maxSpeedMult,
   powerX2Mult: G.powerX2Mult, powerX2Sec: G.powerX2Sec,
@@ -111,7 +111,7 @@ function parseTap(r) {
       const i = s.lastIndexOf(':');
       return race.parseObstacle(s.slice(0, i), s.slice(i + 1));
     }) : [],
-    grossCm: Number(r[20]),
+    grossCm: Number(r[20]), autoCm: Number(r[21]),
   };
 }
 
@@ -189,7 +189,7 @@ function buildApp() {
       nonce, nextNonce, G.nonceTtlSec, now, nowRace, taps, jumps, raid.trackM * 100, G.stateTtlSec,
       G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
       G.powerStart, G.powerMax, G.powerStep, G.maxSpeedMult, G.powerX2Mult, G.bottleTravelMs, G.bottleToleranceMs,
-      G.bottleLookaheadMs, id, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs, G.powerX2Sec * 1000,
+      G.bottleLookaheadMs, id, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs, G.powerX2Sec * 1000, G.autoRunCm,
       events.length, ...evArgs,
     ]);
     if (raw[0] === 'bad_nonce') {
@@ -202,11 +202,13 @@ function buildApp() {
     // log (batch): ระยะแยกตามปุ่ม, การแตะขวดที่มีผล, เส้นชัย
     // ระยะรวมก่อนหักตอนชน (grossCm) แยกเป็นวิ่ง/กระโดด ส่วนที่ถอยหลังตอนชนลงเป็น 'hit'
     // ผลรวม run + jump − hit ใน log จึงเท่ากับระยะใน Redis พอดี
-    const baseCm = r.accTaps * G.tapCm + r.accJumps * G.jumpCm;
+    // วิ่งอัตโนมัติ (autoCm) นับรวมในส่วน 'วิ่ง'
+    const runBase = r.accTaps * G.tapCm + r.autoCm;
+    const baseCm = runBase + r.accJumps * G.jumpCm;
     if (r.grossCm > 0 && baseCm > 0) {
       // ปัดส่วนวิ่งเป็นจำนวนเต็ม แล้วให้ส่วนกระโดด = ที่เหลือ
-      const runCm = r.accJumps ? Math.round((r.grossCm * r.accTaps * G.tapCm) / baseCm) : r.grossCm;
-      if (r.accTaps) logRow(raid, req.user, 'run', r.accTaps, runCm);
+      const runCm = r.accJumps ? Math.round((r.grossCm * runBase) / baseCm) : r.grossCm;
+      if (runCm > 0) logRow(raid, req.user, 'run', r.accTaps, runCm);
       if (r.accJumps) logRow(raid, req.user, 'jump', r.accJumps, r.grossCm - runCm);
     }
     if (r.hit) logRow(raid, req.user, 'hit', 1, r.hit.lostCm);

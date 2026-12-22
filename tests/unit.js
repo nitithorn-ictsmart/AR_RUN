@@ -31,13 +31,13 @@ async function main() {
   }
   const G = config.game;
   // เรียก tap.lua 1 ชุด: events = [[kind, ค่า, เวลาแข่ง]] (kind: c แตะขวด, j กระโดด, l เปลี่ยนลู่)
-  const call = async (st, pid, { nonce = 'n', now = Date.now(), nowRace = 10000, taps = 0, jumps = 0, events = [], trackCm = 20000 } = {}) => {
+  const call = async (st, pid, { nonce = 'n', now = Date.now(), nowRace = 10000, taps = 0, jumps = 0, events = [], trackCm = 20000, autoCps = 0 } = {}) => {
     await st.set(K(`nonce:${pid}`), nonce, { ex: 60 });
     return st.runLua('tap', keys(pid), [
       nonce, `${nonce}-next`, 60, now, nowRace, taps, jumps, trackCm, 3600,
       G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
       G.powerStart, G.powerMax, G.powerStep, G.maxSpeedMult, G.powerX2Mult, G.bottleTravelMs, G.bottleToleranceMs,
-      G.bottleLookaheadMs, pid, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs, G.powerX2Sec * 1000,
+      G.bottleLookaheadMs, pid, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs, G.powerX2Sec * 1000, autoCps,
       events.length, ...events.flat(),
     ]);
   };
@@ -135,6 +135,17 @@ async function main() {
   ok(Number(pr2[3]) === 600 && !pr2[11], `ชุดถัดไปยังอยู่ใน Power x2 (ได้ ${pr2[3]} ซม.)`);
   const pr3 = await call(pb, 'y', { nonce: 'y1', now: T0, taps: 10 });
   ok(Number(pr3[4]) === 300 && Number(pr3[6]) === 0, 'คนที่ไม่ได้แตะขวดพลังไม่ได้ x2');
+
+  // --- วิ่งอัตโนมัติ: ไม่กดเลยก็วิ่งเบา ๆ (100 ซม./วินาที) ปุ่มวิ่งเพิ่มจากตรงนี้ ตัวคูณ Power ใช้กับทั้งหมด
+  const au = createMemoryStore();
+  let ar = await call(au, 'a', { nonce: 'a1', now: T0, autoCps: 100 }); // ไม่เคยส่ง → นับ 1 วินาที (sendEveryMs)
+  ok(Number(ar[3]) === 100, `ไม่กดเลย วิ่งอัตโนมัติ 1 วินาที = ${ar[3]} ซม. (คาดไว้ 100)`);
+  ar = await call(au, 'a', { nonce: 'a2', now: T0 + 1000, taps: 10, autoCps: 100 });
+  ok(Number(ar[3]) === 400, `กดวิ่ง 10 ครั้ง + อัตโนมัติ = ${ar[3]} ซม. (คาดไว้ 400)`);
+  ar = await call(au, 'a', { nonce: 'a3', now: T0 + 6000, autoCps: 100 });
+  ok(Number(ar[3]) === 200, `ไม่ส่งนาน 5 วินาที นับอัตโนมัติไม่เกิน 2 วินาที = ${ar[3]} ซม.`);
+  ar = await call(au, 'a', { nonce: 'a4', now: T0 + 7000, autoCps: 0 });
+  ok(Number(ar[3]) === 0, 'ปิดวิ่งอัตโนมัติ (0) → ไม่กดไม่ขยับ');
 
   console.log(failed ? `\n✗ ไม่ผ่าน ${failed} ข้อ` : '\n✓ ผ่านทั้งหมด');
   process.exit(failed ? 1 : 0);

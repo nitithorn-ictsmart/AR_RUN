@@ -224,6 +224,9 @@ hr { border: 0; border-top: 1px solid #ffffff15; margin: 1em 0; }
 .pad small { font-size: .4em; font-weight: 800; }
 .pad.runbtn { background: linear-gradient(160deg, #3ddc97, #14895a); box-shadow: 0 6px 0 #0b5a3a; }
 .pad.jump { background: linear-gradient(160deg, #35e0ff, #1f6feb); box-shadow: 0 6px 0 #123f8c; }
+.lane-btn { height: 2.6em; font-size: 1.5em; border-radius: .9em; display: flex; align-items: center; justify-content: center; gap: .4em; background: #ffffff22; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.lane-btn small { font-size: .45em; font-weight: 800; }
+.lane-btn:active { background: #ffffff44; }
 .pad.hit { transform: translateY(4px) scale(.97); box-shadow: none; }
 .floater.good { color: #7df3ff; text-shadow: 0 0 10px #35e0ff, 0 2px 4px #000; }
 .floater.bad { color: #ff8a8a; text-shadow: 0 0 10px #ff4d6d, 0 2px 4px #000; }

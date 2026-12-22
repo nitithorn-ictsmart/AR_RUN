@@ -3,7 +3,7 @@ import type { BottleType } from './bottles';
 
 export interface Bottle { id: number; type: BottleType; t: number } // t = เวลาแข่ง (ms) ที่ขวดถึงตัวนักวิ่ง
 export interface RunRules {
-  tapCm: number; jumpCm: number; sendEveryMs: number; maxTapsPerRequest: number; maxTapsPerSec: number; maxJumpsPerSec: number;
+  tapCm: number; jumpCm: number; autoRunCm: number; sendEveryMs: number; maxTapsPerRequest: number; maxTapsPerSec: number; maxJumpsPerSec: number;
   powerStart: number; powerMax: number; powerStep: number; maxSpeedMult: number;
   powerX2Mult: number; powerX2Sec: number; bottleTravelMs: number; bottleEffect: Record<BottleType, number>;
   jumpAirMs: number; jumpGraceMs: number; obstacleSetbackCm: number; obstacleStunMs: number; laneChangeGapMs: number;
@@ -36,7 +36,7 @@ export interface RunCallbacks {
 
 const MAX_EVENTS = 30; // ตรงกับ attack-service
 const MAX_JUMP_EVENTS = 12;
-const IDLE_REFRESH_MS = 2000; // ไม่มีการกดเลยก็ยังขอสถานะ/ขวดชุดใหม่เป็นระยะ
+const AUTO_MAX_MS = 2000; // Server นับวิ่งอัตโนมัติสูงสุดชุดละ 2 วินาที (ต้องตรงกับ tap.lua)
 
 // ส่งการวิ่งตาม nonce chain: ส่งได้ทีละคำขอ, รวมการกด 2 ปุ่ม + การแตะขวดเป็นชุดทุก sendEveryMs, สกิลได้ลำดับก่อน
 // ทุกอย่างที่แสดงก่อน Server ตอบเป็นแค่การทำนาย ค่าจริงมาจาก Server เสมอ
@@ -67,6 +67,7 @@ export class RunClient {
   private inflightTaps = 0; // ส่งไปแล้วแต่ Server ยังไม่ตอบ: ยังต้องนับในระยะทำนาย ไม่งั้นระยะถอยหลังทุกครั้งที่ส่ง
   private inflightJumps = 0;
   private pendingEvents: ({ type: 'collect'; id: number; t: number; delta: number } | { type: 'jump'; t: number } | { type: 'lane'; lane: number; t: number })[] = [];
+  private autoFrom = 0; // เวลา (เครื่อง) ที่ระยะจาก Server ล่าสุดนับถึง ใช้ทำนายวิ่งอัตโนมัติ
   private optBuff = 0; // เวลา x2 ที่คาดไว้จากขวดพลังที่แตะเอง
   private busy = false;
   private stopped = false;
@@ -117,7 +118,9 @@ export class RunClient {
     const cap = Math.ceil((r.sendEveryMs / 1000) * r.maxJumpsPerSec); // กระโดดเกินเพดานนับเป็นก้าววิ่ง (คิดแยกชุดที่กำลังส่งกับชุดที่ค้าง)
     const baseCm = (t: number, j: number) => { const jj = Math.min(j, cap); return (t + (j - jj)) * r.tapCm + jj * r.jumpCm; };
     const pending = (baseCm(this.pendingTaps, this.pendingJumps) + baseCm(this.inflightTaps, this.inflightJumps)) * this.speedMult();
-    const cm = Math.min(this.trackM * 100, this.state.distanceCm + pending);
+    // วิ่งอัตโนมัติตั้งแต่ชุดที่ Server ตอบล่าสุด (หยุดตอนสะดุด)
+    const auto = this.stunned() || !this.anchor.running ? 0 : r.autoRunCm * (Math.min(AUTO_MAX_MS, Math.max(0, Date.now() - this.autoFrom)) / 1000) * this.speedMult();
+    const cm = Math.min(this.trackM * 100, this.state.distanceCm + pending + auto);
     return this.hold ? Math.min(cm, this.hold.cm) : cm;
   }
 
@@ -218,6 +221,7 @@ export class RunClient {
     this.trackM = s.trackM;
     this.durationMs = s.durationMs;
     this.state = s.state;
+    this.autoFrom = Date.now();
     this.lane = s.lane;
     this.hold = null;
     this.syncObstacles(s.obstacles, s.state.distanceCm);
@@ -239,9 +243,8 @@ export class RunClient {
       }
       return;
     }
-    const hasWork = this.pendingTaps + this.pendingJumps + this.pendingEvents.length > 0;
     const since = Date.now() - this.lastSend;
-    if (!(hasWork && since >= this.rules.sendEveryMs) && since < IDLE_REFRESH_MS) return;
+    if (since < this.rules.sendEveryMs) return; // วิ่งอัตโนมัติ: ส่งทุกรอบแม้ไม่ได้กด (Server นับระยะ/สิ่งกีดขวางตามเวลา)
 
     this.busy = true;
     this.lastSend = Date.now();
@@ -263,6 +266,7 @@ export class RunClient {
       });
       this.nonce = r.nonce;
       const wasFinished = this.finished;
+      this.autoFrom = sent;
       this.state = { distanceCm: r.distanceCm, power: r.power, buffUntil: Math.max(r.buffUntil, this.optBuff), finished: r.finished, finishMs: r.finishMs, rank: r.rank };
       this.sync(r.serverNow, r.raceMs, r.bottles);
       this.nearby = r.nearby ?? [];

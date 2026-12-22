@@ -11,7 +11,7 @@
 --       16 powerStart, 17 powerMax, 18 powerStep, 19 maxSpeedMult, 20 x2Mult, 21 travelMs, 22 toleranceMs,
 --       23 lookaheadMs, 24 playerId, 25 ถอยหลังเมื่อชน (ซม.), 26 สะดุดนาน (ms), 27 กระโดดลอยนาน (ms),
 --       28 เปลี่ยนลู่ถี่สุด (ms), 29 มองสิ่งกีดขวางล่วงหน้า (ซม.), 30 กระโดดหลังข้ามจุดแล้วยังนับ (ms), 31 Power x2 นานกี่ ms,
---       32 จำนวน events, 33.. สามตัวต่อ event (kind, ค่า, t)
+--       32 วิ่งอัตโนมัติ (ซม./วินาที, 0 = ปิด), 33 จำนวน events, 34.. สามตัวต่อ event (kind, ค่า, t)
 --       kind: c = แตะขวด (ค่า = id), j = กระโดด, l = เปลี่ยนลู่ (ค่า = ลู่ปลายทาง -1/0/1 ขยับได้ทีละช่อง)
 -- สิ่งกีดขวางอยู่ใน ZSET (member "id:type:lane" คะแนน = ระยะ ซม.) ตอนระยะข้ามจุดนั้นในชุดนี้จะคำนวณเวลาที่ข้าม แล้วเช็กว่า
 --   ณ เวลานั้นอยู่ลู่ไหน / กระโดดไว้กี่ครั้งใน JUMP_AIR_MS ก่อนข้าม (หรือ JUMP_GRACE_MS หลังข้าม เผื่อภาพบนจอช้ากว่า Server): low ต้องกระโดด ≥ 1, high ≥ 2, wall ต้องอยู่ลู่ที่โล่ง
@@ -44,8 +44,9 @@ local pid = ARGV[24]
 local setbackCm, stunMs, airMs, laneGap, obstLook = num(ARGV[25], 200), num(ARGV[26], 1000), num(ARGV[27], 700), num(ARGV[28], 150), num(ARGV[29], 4500)
 local graceMs = num(ARGV[30], 250)
 local x2Ms = num(ARGV[31], 8000)
-local nEvents = num(ARGV[32], 0)
-local EV = 33 -- ตำแหน่งแรกของ events ใน ARGV
+local autoCps = num(ARGV[32], 0)
+local nEvents = num(ARGV[33], 0)
+local EV = 34 -- ตำแหน่งแรกของ events ใน ARGV
 local EFFECT = { water = 1, empty = -1, beer = -2, power = 0 } -- ขวดพลัง ⚡ ไม่เปลี่ยน Power Level แต่ให้ Power x2
 
 -- 1) nonce ใช้ได้ครั้งเดียว: ผิด = ทิ้ง chain ทั้งเส้น
@@ -188,7 +189,9 @@ local function mult(level, on)
   return math.min(maxMult, m)
 end
 
-local base = accTaps * tapCm + accJumps * jumpCm
+-- วิ่งอัตโนมัติ: นักวิ่งวิ่งเบา ๆ เองตามเวลาที่ผ่านไป (ไม่ต้องกด) ปุ่มวิ่ง/กระโดดเพิ่มความเร็วจากตรงนี้ ตัวคูณ Power/x2 ใช้กับทั้งหมด สะดุดแล้วไม่ได้ระยะ
+local autoCm = autoCps * elapsed / 1000
+local base = accTaps * tapCm + accJumps * jumpCm + autoCm
 local span = nowRace - winStart
 local level, prev, cm = power, winStart, 0
 local slices = {}
@@ -327,5 +330,5 @@ return {
   table.concat(items, ','), table.concat(flags, ','), table.concat(bottles, ','), fmt(mult(level, x2Now) * 100),
   table.concat(near, ','),
   fmt(lane), fmt(stunUntil), hit and (hit.id .. '|' .. hit.type .. '|' .. fmt(hit.cm) .. '|' .. fmt(lostCm)) or '', table.concat(obstacles, ','),
-  fmt(gained + lostCm),
+  fmt(gained + lostCm), fmt(autoCm),
 }
