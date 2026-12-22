@@ -147,6 +147,28 @@ async function main() {
   ar = await call(au, 'a', { nonce: 'a4', now: T0 + 7000, autoCps: 0 });
   ok(Number(ar[3]) === 0, 'ปิดวิ่งอัตโนมัติ (0) → ไม่กดไม่ขยับ');
 
+  // --- รูปทรงสนาม (แสดงผลอย่างเดียว): ค่าต้องตรงกันทั้ง Server / เว็บ / DB
+  const fs = require('fs');
+  const path = require('path');
+  const { race } = require('../services/shared/src');
+  const cur = await import('../web/src/ar/curves.ts'); // Node ที่รันเทสต์ตัด type ได้ (dev เท่านั้น)
+  const sqlShapes = [...fs.readFileSync(path.join(__dirname, '../db/schema.sql'), 'utf8').match(/shape IN \(([^)]*)\)/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  ok(JSON.stringify(race.TRACK_SHAPES) === JSON.stringify(cur.TRACK_SHAPES) && JSON.stringify(sqlShapes) === JSON.stringify(race.TRACK_SHAPES),
+    `รูปทรงสนามตรงกัน Server / เว็บ / schema.sql (${race.TRACK_SHAPES.join(',')})`);
+  ok(race.TRACK_SHAPES[0] === 'straight' && cur.asShape('xx') === 'straight' && cur.asShape('oval') === 'oval' && !cur.isCurvy('straight') && cur.isCurvy('oval'),
+    'ค่าไม่รู้จักถือเป็นทางตรง');
+  const straight = cur.pathPoints('straight', 200, 100);
+  ok(straight.every((p) => Math.abs(p.y) < 1e-9) && Math.abs(straight[100].x - 200) < 1e-6, 'ทางตรง: เส้นทางตรง ยาวเท่าสนาม');
+  for (const sh of race.TRACK_SHAPES.filter((x) => x !== 'straight')) {
+    const pts = cur.pathPoints(sh, 200, 240);
+    const len = pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.y - pts[i].y), 0);
+    ok(pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) && Math.abs(len - 200) < 0.5
+      && pts.some((p) => Math.abs(p.y) > 5), `${sh}: เส้นทางโค้งจริง ไม่มีค่าเพี้ยน ความยาว ${len.toFixed(1)} ม.`);
+    ok(cur.curvatureAt(sh, 200, 1) === 0 && cur.curvatureAt(sh, 200, 199) === 0, `${sh}: จุดเริ่มและเส้นชัยเป็นทางตรง`);
+  }
+  const oval = cur.pathPoints('oval', 200, 240).at(-1);
+  ok(Math.abs(oval.y) < 5, 'รูปไข่: วนกลับมาที่แนวเดียวกับจุดเริ่ม'); 
+
   console.log(failed ? `\n✗ ไม่ผ่าน ${failed} ข้อ` : '\n✓ ผ่านทั้งหมด');
   process.exit(failed ? 1 : 0);
 }
