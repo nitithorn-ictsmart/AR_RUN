@@ -323,6 +323,7 @@
       <tr><td>5</td><td>นักวิ่งของเรา + เงาคนใกล้ ๆ</td><td>เรามองจากด้านหลัง อยู่ลู่ที่เลือก (เริ่มช่องกลาง กดปุ่ม ◀ ▶ เปลี่ยนทีละช่อง เลื่อนนุ่ม ๆ) ขาแกว่ง ตัวโยกตามความเร็ว ออร่าฟ้าเมื่อ Power ≥ 4 · ทองเมื่อ ×2 · คนอื่น (ข้างหน้า/หลังฝั่งละ 3) อยู่ลู่จริงของเขา (Server ส่งมา) โปร่ง 55% ย่อตามระยะ ป้ายชื่อเมื่ออยู่ใกล้พอจะอ่านได้ วางตามระยะห่างจากค่า Server คนที่ตามหลังเกิน ~3 ม. อยู่หลังกล้อง (ดูใน minimap)</td></tr>
       <tr><td>6</td><td>ขวด</td><td>โผล่ที่ขอบฟ้า (ไกล 36 ม.) แล้ววิ่งเข้าหาเราใน 2 วินาที (เร็วกว่าฉากหลังอย่างน้อย 2 เท่า) อยู่ช่องซ้าย/กลาง/ขวาตาม id ของขวด (ทุกคนเห็นตรงกัน เป็นแค่ภาพ แตะเก็บได้ทุกลู่) ขวดไกล ๆ ย่อไม่เกิน 45% ให้ยังแตะได้ แตะห่างไม่เกิน 56 px ถือว่าโดน แตะแล้วเด้งขึ้นจางหาย ขวดที่ผ่านตัวเราไปแล้วแตะไม่ได้ จางหายลงใต้ปุ่ม</td></tr>
       <tr><td>7</td><td>ปุ่มกระโดด / วิ่ง</td><td>กดกระโดดตอนกำลังลอยอยู่ = ลอยสูงขึ้น (ผ่านรั้วสูง) · สูง min(3.4em, 18vh) มีเงาด้านล่างแบบปุ่มกด ยุบลงเมื่อกด ใช้ pointerdown (ไม่รอปล่อยนิ้ว) ปิดเมนูกดค้าง/เลือกข้อความ</td></tr>
+      <tr><td>7b</td><td>ปุ่มเปลี่ยนลู่ ◀ ▶</td><td>อยู่แถวบนของปุ่มควบคุม: ◀ ฝั่งซ้าย (เหนือปุ่มกระโดด) / ▶ ฝั่งขวา (เหนือปุ่มวิ่ง) สูง 2.6em โปร่งแสง กดแล้วเปลี่ยนทีละช่องทันที (pointerdown) แทนการปัดจอ (ปัดหลุดง่าย นิ้วบังฉาก) · นักวิ่งวิ่งเบา ๆ เองตั้งแต่เริ่มรอบ (1 ม./วินาที) ปุ่มวิ่ง/กระโดดเร่งความเร็วเพิ่ม</td></tr>
       <tr><td>4.4 เส้นชัย</td><td></td><td>ป้ายทอง + โพเดียม</td><td>ปุ่มกดถูก disabled · โพเดียมเน้นแถวของเราด้วยกรอบเขียว</td></tr>
     </table>
 
@@ -455,6 +456,7 @@
     <h2>8. คอมโพเนนต์</h2>
     <div class="comp-grid app">
       <div class="comp"><div class="demo"><span class="m-btn primary" style="margin:0;padding:8px 16px">🏃 เข้าเล่น</span><span class="m-btn" style="margin:0;padding:8px 14px">ยกเลิก</span></div><p><b>.btn.primary / .btn</b>ปุ่มหลักแดงไล่เฉด · ปุ่มรอง panel2 · disabled จาง 45%</p></div>
+      <div class="comp"><div class="demo"><div class="m-lane" style="width:70px">◀</div><div class="m-lane" style="width:70px">▶</div></div><p><b>.lane-btn</b>ปุ่มเปลี่ยนลู่ โปร่งแสง ซ้าย/ขวาคนละฝั่งจอ กดแล้วเปลี่ยนทันที</p></div>
       <div class="comp"><div class="demo"><div class="m-pad jump" style="width:70px">🦘<small>กระโดด</small></div><div class="m-pad run" style="width:70px">🏃<small>วิ่ง</small></div></div><p><b>.pad (jump / runbtn)</b>ปุ่มกดรัว ไอคอนใหญ่ + ป้ายเล็ก ยุบ 4px เมื่อกด (.hit)</p></div>
       <div class="comp"><div class="demo" style="flex-direction:column;align-items:stretch"><div class="m-progress" style="height:16px"><i></i><span style="line-height:16px;font-size:10px">84.2 / 200 ม.</span></div><span class="m-power"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><b style="margin-left:4px">×1.2</b></span></div><p><b>.progress / .power</b>ระยะ (เขียว→ฟ้า) · Power 5 ช่อง + ตัวคูณจริง</p></div>
       <div class="comp"><div class="demo" style="flex-direction:column;align-items:stretch"><div class="m-mini" style="height:8px"><i style="left:60%;background:#ffcc33"></i><i style="left:30%"></i><b style="left:45%"></b></div></div><p><b>.minimap</b>ทั้งสนามใน 1 เส้น เรา = จุดเขียวขอบขาวใหญ่กว่า · ทอง = อันดับ 1</p></div>
