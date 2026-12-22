@@ -65,6 +65,8 @@ export class RunClient {
   private nonce: string | null = null;
   private pendingTaps = 0;
   private pendingJumps = 0;
+  private inflightTaps = 0; // ส่งไปแล้วแต่ Server ยังไม่ตอบ: ยังต้องนับในระยะทำนาย ไม่งั้นระยะถอยหลังทุกครั้งที่ส่ง
+  private inflightJumps = 0;
   private pendingEvents: ({ type: 'collect'; id: number; t: number; delta: number } | { type: 'jump'; t: number } | { type: 'lane'; lane: number; t: number })[] = [];
   private skillQueue: { skill: Skill; resolve: (r: SkillRes | null) => void }[] = [];
   private busy = false;
@@ -115,9 +117,9 @@ export class RunClient {
   predictedCm() {
     if (!this.rules || this.finished) return this.state.distanceCm;
     const r = this.rules;
-    const jumps = Math.min(this.pendingJumps, Math.ceil((r.sendEveryMs / 1000) * r.maxJumpsPerSec));
-    const taps = this.pendingTaps + (this.pendingJumps - jumps);
-    const pending = (taps * r.tapCm + jumps * r.jumpCm) * this.speedMult();
+    const cap = Math.ceil((r.sendEveryMs / 1000) * r.maxJumpsPerSec); // กระโดดเกินเพดานนับเป็นก้าววิ่ง (คิดแยกชุดที่กำลังส่งกับชุดที่ค้าง)
+    const baseCm = (t: number, j: number) => { const jj = Math.min(j, cap); return (t + (j - jj)) * r.tapCm + jj * r.jumpCm; };
+    const pending = (baseCm(this.pendingTaps, this.pendingJumps) + baseCm(this.inflightTaps, this.inflightJumps)) * this.speedMult();
     const cm = Math.min(this.trackM * 100, this.state.distanceCm + pending);
     return this.hold ? Math.min(cm, this.hold.cm) : cm;
   }
@@ -264,6 +266,8 @@ export class RunClient {
         const events = this.pendingEvents.splice(0, MAX_EVENTS);
         this.pendingTaps -= taps;
         this.pendingJumps -= jumps;
+        this.inflightTaps = taps;
+        this.inflightJumps = jumps;
         const r = await api<TapRes>('/api/attack/tap', {
           body: { nonce, taps, jumps, events: events.map((e) => (e.type === 'collect' ? { type: e.type, id: e.id, t: e.t } : e)) }, as: 'player',
         });
@@ -289,6 +293,8 @@ export class RunClient {
       skill?.resolve(null);
       await this.recover(err);
     } finally {
+      this.inflightTaps = 0;
+      this.inflightJumps = 0;
       this.busy = false;
     }
   }
