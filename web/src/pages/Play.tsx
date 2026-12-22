@@ -88,6 +88,8 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         s.setDistance(c.displayCm() / 100);
         s.setPower(c.predictedPower(), c.state.buffUntil > c.serverNow());
         s.syncBottles([...c.bottles.values()], c.taken);
+        s.setObstacles([...c.obstacles.values()]);
+        s.setLane(c.lane);
         s.setNearby(c.nearby, c.state.distanceCm);
       }
       raf = requestAnimationFrame(loop);
@@ -131,6 +133,12 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
       stage.current = await RunStage.create(stageEl.current, m);
       const c = new RunClient({
         onState: setState,
+        onHit: ({ type, lostCm }) => {
+          stage.current?.stumble();
+          audio.play('wrong', 0.8);
+          navigator.vibrate?.([40, 30, 80]);
+          showToast(`${type === 'wall' ? '🧱 ชนกำแพง!' : '🚧 ชนรั้ว!'} ถอย ${(lostCm / 100).toFixed(0)} ม.`);
+        },
         onItems: (items) => {
           for (const it of items) if (!it.ok && it.reason === 'missed') float(innerWidth / 2, innerHeight * 0.45, 'ไม่ทัน', 'miss');
         },
@@ -168,14 +176,38 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
     e.preventDefault();
     const c = client.current;
     if (!c) return;
-    if (kind === 'run') c.run(); else { c.jump(); stage.current?.jump(); }
+    if (kind === 'run') c.run(); else if (!c.stunned()) { c.jump(); stage.current?.jump(); }
     setPressed(kind);
     // เสียงก้าว (เบา) / กระโดด (สูงกว่า)
     audio.play('tap', kind === 'jump' ? 0.45 : 0.3, kind === 'jump' ? 1.5 : 0.85 + Math.random() * 0.2);
     navigator.vibrate?.(6);
   }
 
-  // แตะบนฉาก: เก็บขวดที่อยู่ใกล้จุดแตะ (Server ตรวจซ้ำว่าขวดอยู่บนจอจริงตามเวลาแข่ง)
+  // ปัดซ้าย/ขวาบนฉาก = เปลี่ยนลู่ | แตะเฉย ๆ = เก็บขวดที่อยู่ใกล้จุดแตะ (Server ตรวจซ้ำว่าขวดอยู่บนจอจริงตามเวลาแข่ง)
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  function onStageDown(e: PointerEvent<HTMLDivElement>) { swipeStart.current = { x: e.clientX, y: e.clientY }; }
+  function onStageUp(e: PointerEvent<HTMLDivElement>) {
+    const st = swipeStart.current;
+    swipeStart.current = null;
+    if (!st) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.5) changeLane(dx > 0 ? 1 : -1);
+    else if (Math.hypot(dx, dy) < 16) onStageTap(e);
+  }
+  function changeLane(dir: -1 | 1) {
+    if (client.current?.changeLane(dir)) { audio.play('tap', 0.3, 1.2); navigator.vibrate?.(8); }
+  }
+  // คีย์ลูกศร/A/D เปลี่ยนลู่ (ไว้ลองบนคอมพิวเตอร์)
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') changeLane(-1);
+      else if (e.key === 'ArrowRight' || e.key === 'd') changeLane(1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase]);
+
   function onStageTap(e: PointerEvent<HTMLDivElement>) {
     const c = client.current, s = stage.current;
     if (!c || !s) return;
@@ -253,7 +285,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   return (
     <div className="play run">
-      <div ref={stageEl} className={`stage ${playing || phase === 'starting' ? 'on' : ''} ${mode}`} onPointerDown={onStageTap} />
+      <div ref={stageEl} className={`stage ${playing || phase === 'starting' ? 'on' : ''} ${mode}`} onPointerDown={onStageDown} onPointerUp={onStageUp} />
 
       {/* HUD */}
       <div className="hud">
@@ -286,7 +318,7 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
         <div className="feed">{feed.map((f, i) => <div key={i}>{f}</div>)}</div>
       </div>
 
-      {playing && !finished && <div className="bottle-hint">แตะ 💧 เพิ่มพลัง · อย่าแตะ 🫙🍺</div>}
+      {playing && !finished && <div className="bottle-hint">แตะ 💧 เพิ่มพลัง · ปัดซ้าย/ขวา เปลี่ยนลู่ · 🦘 กระโดดรั้ว (สูง = 2 ครั้ง)</div>}
       {floaters.map((f) => <div key={f.id} className={`floater ${f.cls}`} style={{ left: f.x, top: f.y }}>{f.text}</div>)}
 
       {/* ปุ่มควบคุม: ซ้าย = กระโดด, ขวา = วิ่ง, กลาง = Power ×2 */}
@@ -332,6 +364,8 @@ function Game({ user, onLogout }: { user: User; onLogout: () => void }) {
                   <li>🏃 กดปุ่ม <b>วิ่ง</b> / 🦘 <b>กระโดด</b> รัว ๆ เพื่อไปข้างหน้า</li>
                   <li>💧 แตะขวดน้ำ = Power +1 (เร็วขึ้น)</li>
                   <li>🫙 ขวดเปล่า −1 · 🍺 ขวดเบียร์ −2 อย่าเผลอแตะ!</li>
+                  <li>🚧 รั้วเตี้ย 🦘 กระโดด 1 ครั้ง · รั้วสูง กระโดด 2 ครั้งติดกัน</li>
+                  <li>🧱 กำแพงกระโดดไม่พ้น ปัดซ้าย/ขวาไปลู่ที่โล่ง · ชนแล้วถอยและสะดุด</li>
                   <li>⚡ ตอบควิซถูก ได้ Power ×2 ชั่วคราว</li>
                 </ul>
                 {stageError && <div className="error">{stageError}</div>}

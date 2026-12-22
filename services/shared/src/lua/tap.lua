@@ -5,11 +5,17 @@
 --   จำนวนเต็ม 32 บิตของ fengari และไม่ใช้ cjson
 --
 -- KEYS: 1 nonce, 2 p (HASH สถานะผู้เล่น), 3 buff (Power x2), 4 bottles (ZSET), 5 got (SET), 6 dist (ZSET), 7 finish (ZSET),
---       8 names (HASH), 9 avatars (HASH) ใช้ส่งนักวิ่งที่อยู่ใกล้ให้มือถือวาด
+--       8 names (HASH), 9 avatars (HASH) ใช้ส่งนักวิ่งที่อยู่ใกล้ให้มือถือวาด, 10 obstacles (ZSET), 11 lanes (HASH)
 -- ARGV: 1 nonce, 2 nonce ใหม่, 3 nonceTtl, 4 now (ms), 5 nowRace (ms), 6 taps, 7 jumps, 8 trackCm, 9 stateTtl,
 --       10 maxTapsPerSec, 11 maxJumpsPerSec, 12 maxTapsPerRequest, 13 sendEveryMs, 14 tapCm, 15 jumpCm,
 --       16 powerStart, 17 powerMax, 18 powerStep, 19 maxSpeedMult, 20 x2Mult, 21 travelMs, 22 toleranceMs,
---       23 lookaheadMs, 24 playerId, 25 จำนวน events, 26.. คู่ (id, t) ของ event collect
+--       23 lookaheadMs, 24 playerId, 25 ถอยหลังเมื่อชน (ซม.), 26 สะดุดนาน (ms), 27 กระโดดลอยนาน (ms),
+--       28 เปลี่ยนลู่ถี่สุด (ms), 29 มองสิ่งกีดขวางล่วงหน้า (ซม.), 30 กระโดดหลังข้ามจุดแล้วยังนับ (ms), 31 จำนวน events,
+--       32.. สามตัวต่อ event (kind, ค่า, t)
+--       kind: c = แตะขวด (ค่า = id), j = กระโดด, l = เปลี่ยนลู่ (ค่า = ลู่ปลายทาง -1/0/1 ขยับได้ทีละช่อง)
+-- สิ่งกีดขวางอยู่ใน ZSET (member "id:type:lane" คะแนน = ระยะ ซม.) ตอนระยะข้ามจุดนั้นในชุดนี้จะคำนวณเวลาที่ข้าม แล้วเช็กว่า
+--   ณ เวลานั้นอยู่ลู่ไหน / กระโดดไว้กี่ครั้งใน JUMP_AIR_MS ก่อนข้าม (หรือ JUMP_GRACE_MS หลังข้าม เผื่อภาพบนจอช้ากว่า Server): low ต้องกระโดด ≥ 1, high ≥ 2, wall ต้องอยู่ลู่ที่โล่ง
+--   ไม่ผ่าน = ถอยกลับไปก่อนสิ่งกีดขวาง setback แล้วกดไม่มีผลช่วงสะดุด (ส่วนของชุดหลังจุดชนถูกทิ้ง)
 -- ผลของขวดอยู่ในชื่อ member ของ ZSET ("id:type" คะแนน = tHit) Client ส่งประเภทมาเองไม่ได้
 
 local function fmt(x)
@@ -24,7 +30,7 @@ local function num(x, d)
 end
 
 local kNonce, kP, kBuff, kBottles, kGot, kDist, kFinish = KEYS[1], KEYS[2], KEYS[3], KEYS[4], KEYS[5], KEYS[6], KEYS[7]
-local kNames, kAvatars = KEYS[8], KEYS[9]
+local kNames, kAvatars, kObst, kLanes = KEYS[8], KEYS[9], KEYS[10], KEYS[11]
 local unpack = unpack or table.unpack -- 5.1 / 5.3
 local NEAR = 3 -- นักวิ่งที่อยู่ใกล้: ข้างหน้าและข้างหลังฝั่งละกี่คน
 local now, nowRace = num(ARGV[4], 0), num(ARGV[5], 0)
@@ -33,7 +39,11 @@ local maxTaps, maxJumps, maxReq, sendEvery = num(ARGV[10], 10), num(ARGV[11], 3)
 local tapCm, jumpCm = num(ARGV[14], 30), num(ARGV[15], 40)
 local pStart, pMax, pStep, maxMult, x2Mult = num(ARGV[16], 3), num(ARGV[17], 5), num(ARGV[18], 0.2), num(ARGV[19], 3), num(ARGV[20], 2)
 local travel, tol, lookahead = num(ARGV[21], 2000), num(ARGV[22], 400), num(ARGV[23], 5000)
-local pid, nEvents = ARGV[24], num(ARGV[25], 0)
+local pid = ARGV[24]
+local setbackCm, stunMs, airMs, laneGap, obstLook = num(ARGV[25], 200), num(ARGV[26], 1000), num(ARGV[27], 700), num(ARGV[28], 150), num(ARGV[29], 4500)
+local graceMs = num(ARGV[30], 250)
+local nEvents = num(ARGV[31], 0)
+local EV = 32 -- ตำแหน่งแรกของ events ใน ARGV
 local EFFECT = { water = 1, empty = -1, beer = -2 }
 
 -- 1) nonce ใช้ได้ครั้งเดียว: ผิด = ทิ้ง chain ทั้งเส้น
@@ -46,11 +56,16 @@ end
 redis.call('SET', kNonce, ARGV[2], 'EX', ARGV[3])
 
 -- 2) สถานะของผู้เล่น
-local p = redis.call('HMGET', kP, 'power', 'last', 'lastT', 'capRun', 'wStreak', 'wReact')
+local p = redis.call('HMGET', kP, 'power', 'last', 'lastT', 'capRun', 'wStreak', 'wReact', 'lane', 'laneT', 'stun', 'j1', 'j2')
 local power = num(p[1], pStart)
 local last = num(p[2], now - sendEvery)
 local lastT = num(p[3], 0)
 local capRun, wStreak, wReact = num(p[4], 0), num(p[5], 0), num(p[6], 0)
+local lane, laneT, stunUntil = num(p[7], 0), num(p[8], -100000), num(p[9], 0)
+local NONE = -100000
+local jumpTimes = { num(p[11], NONE), num(p[10], NONE) } -- กระโดดล่าสุด 2 ครั้งจากชุดก่อน (เก่า → ใหม่)
+local lanePts = {} -- การเปลี่ยนลู่ในชุดนี้ { t, lane } เรียงตามเวลา
+local startLane = lane
 local elapsed = math.min(math.max(now - last, 0), 2000)
 local winStart = math.max(0, nowRace - elapsed)
 local flags = {}
@@ -75,20 +90,32 @@ local events = {}
 local backwards = false
 local prevRaw = -1
 for i = 0, nEvents - 1 do
-  local id = num(ARGV[26 + i * 2], 0)
-  local raw = num(ARGV[27 + i * 2], nowRace)
+  local kind = ARGV[EV + i * 3]
+  local id = num(ARGV[EV + i * 3 + 1], 0)
+  local raw = num(ARGV[EV + i * 3 + 2], nowRace)
   if raw < prevRaw or raw + tol < lastT then backwards = true end
   prevRaw = raw
-  events[#events + 1] = { id = id, t = math.min(nowRace, math.max(winStart, raw)) }
+  events[#events + 1] = { kind = kind, id = id, seq = i, t = math.min(nowRace, math.max(winStart, raw)) }
 end
 if backwards then flags[#flags + 1] = 't_backwards' end
-table.sort(events, function(a, b) return a.t < b.t end)
+table.sort(events, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.seq < b.seq end)
 
 local items = {}
 local changes = {}
 local maxT = lastT
 for _, ev in ipairs(events) do
   if ev.t > maxT then maxT = ev.t end
+  if ev.kind == 'j' then
+    jumpTimes[#jumpTimes + 1] = ev.t
+  elseif ev.kind == 'l' then
+    -- เปลี่ยนลู่ทีละช่อง และไม่ถี่เกิน laneGap (ส่วนเกินทิ้งเฉย ๆ)
+    local target = math.max(-1, math.min(1, math.floor(ev.id)))
+    if target ~= lane and ev.t - laneT >= laneGap then
+      lane = lane + (target > lane and 1 or -1)
+      laneT = ev.t
+      lanePts[#lanePts + 1] = { t = ev.t, lane = lane }
+    end
+  elseif ev.kind == 'c' then
   -- ขวดที่แตะได้ ณ เวลา t: ถึงตัวแล้วไม่เกิน tol และเข้าจอแล้ว (tHit - travel <= t + tol)
   local cand = redis.call('ZRANGEBYSCORE', kBottles, fmt(ev.t - tol), fmt(ev.t + travel + tol), 'WITHSCORES')
   local btype, tHit = nil, 0
@@ -132,6 +159,7 @@ for _, ev in ipairs(events) do
       wStreak, wReact = 0, 0
     end
   end
+  end -- if ev.kind
 end
 if #events > 0 then redis.call('EXPIRE', kGot, stateTtl) end
 
@@ -161,7 +189,17 @@ for i = 1, #changes + 1 do
   local frac
   if span > 0 then frac = (tEnd - prev) / span elseif pt then frac = 0 else frac = 1 end
   local c = frac * base * mult(level, x2)
-  slices[#slices + 1] = { prev, tEnd - prev, c }
+  local sStart, sLen = prev, tEnd - prev
+  if stunUntil > sStart then -- สะดุดอยู่: ส่วนของช่วงนี้ก่อน stunUntil ไม่ได้ระยะ
+    if sLen > 0 then
+      local live = math.max(0, tEnd - math.max(sStart, stunUntil))
+      c = c * live / sLen
+      sStart, sLen = tEnd - live, live
+    elseif stunUntil > tEnd then
+      c = 0
+    end
+  end
+  slices[#slices + 1] = { sStart, sLen, c }
   cm = cm + c
   prev = tEnd
   if pt then
@@ -169,39 +207,77 @@ for i = 1, #changes + 1 do
   end
 end
 
--- 5) เพิ่มระยะ (ไม่เกินเส้นชัย) และเส้นชัย: interpolate เวลาที่ข้ามภายในชุด แล้ว ZADD NX
+-- เวลาแข่งที่ระยะสะสมในชุดนี้ถึง need ซม. (interpolate ตามช่วงย่อย)
+local function timeAtCm(need)
+  local acc = 0
+  for _, s in ipairs(slices) do
+    if s[3] > 0 and acc + s[3] >= need then return s[1] + (need - acc) / s[3] * s[2] end
+    acc = acc + s[3]
+  end
+  return nowRace
+end
+local function laneAt(t)
+  local l = startLane
+  for _, pt in ipairs(lanePts) do if pt.t <= t then l = pt.lane end end
+  return l
+end
+local function jumpsBefore(t)
+  local n = 0
+  for _, jt in ipairs(jumpTimes) do if jt <= t + graceMs and jt >= t - airMs then n = n + 1 end end
+  return n
+end
+
+-- 5) เพิ่มระยะ (ไม่เกินเส้นชัย) สิ่งกีดขวาง และเส้นชัย: ZADD NX เวลาที่ข้ามเส้นชัย
 local fin = redis.call('ZSCORE', kFinish, pid)
 local before = num(redis.call('ZSCORE', kDist, pid), 0)
-local gained, finishMs, newFinish = 0, -1, 0
+local gained, lostCm, finishMs, newFinish = 0, 0, -1, 0
+local hit = nil
 if fin then
   finishMs = num(fin, 0)
 else
   local need = trackCm - before
-  if base > 0 and cm >= need then gained = math.max(0, need) else gained = math.max(0, math.min(math.floor(cm), need)) end
-  if gained > 0 then redis.call('ZINCRBY', kDist, fmt(gained), pid) end
-  if base > 0 and cm >= need then
-    local acc = 0
-    finishMs = nowRace
-    for _, s in ipairs(slices) do
-      if s[3] > 0 and acc + s[3] >= need then
-        finishMs = s[1] + (need - acc) / s[3] * s[2]
-        break
-      end
-      acc = acc + s[3]
+  -- สิ่งกีดขวางที่ข้ามในชุดนี้ (ตัวแรกที่ไม่ผ่านเป็นตัวที่ชน)
+  if cm > 0 then
+    local obs = redis.call('ZRANGEBYSCORE', kObst, '(' .. fmt(before), fmt(before + math.min(cm, need)), 'WITHSCORES')
+    for j = 1, #obs, 2 do
+      local oid, otype, olane = string.match(obs[j], '^(%d+):(%a+):(-?%d+)$')
+      local oCm = num(obs[j + 1], 0)
+      local tc = timeAtCm(oCm - before)
+      local passed
+      if otype == 'wall' then passed = (laneAt(tc) == tonumber(olane))
+      elseif otype == 'high' then passed = jumpsBefore(tc) >= 2
+      else passed = jumpsBefore(tc) >= 1 end
+      if not passed then hit = { id = oid, type = otype, cm = oCm, t = tc }; break end
     end
-    finishMs = math.floor(finishMs)
-    if redis.call('ZADD', kFinish, 'NX', fmt(finishMs), pid) == 1 then
-      newFinish = 1
-    else
-      finishMs = num(redis.call('ZSCORE', kFinish, pid), finishMs)
+  end
+  if hit then
+    local back = math.max(0, hit.cm - setbackCm)
+    lostCm = hit.cm - back
+    gained = back - before -- อาจติดลบ (ถอยหลัง)
+    stunUntil = hit.t + stunMs
+    redis.call('ZINCRBY', kDist, fmt(gained), pid)
+  else
+    if base > 0 and cm >= need then gained = math.max(0, need) else gained = math.max(0, math.min(math.floor(cm), need)) end
+    if gained > 0 then redis.call('ZINCRBY', kDist, fmt(gained), pid) end
+    if base > 0 and cm >= need then
+      finishMs = math.floor(timeAtCm(need))
+      if redis.call('ZADD', kFinish, 'NX', fmt(finishMs), pid) == 1 then
+        newFinish = 1
+      else
+        finishMs = num(redis.call('ZSCORE', kFinish, pid), finishMs)
+      end
     end
   end
 end
 local distanceCm = before + gained
 
 -- 6) บันทึกสถานะ อันดับ และขวดช่วงถัดไป
-redis.call('HSET', kP, 'power', fmt(level), 'last', fmt(now - carryMs), 'lastT', fmt(maxT), 'capRun', fmt(capRun), 'wStreak', fmt(wStreak), 'wReact', fmt(wReact))
+local nJ = #jumpTimes
+redis.call('HSET', kP, 'power', fmt(level), 'last', fmt(now - carryMs), 'lastT', fmt(maxT), 'capRun', fmt(capRun), 'wStreak', fmt(wStreak), 'wReact', fmt(wReact),
+  'lane', fmt(lane), 'laneT', fmt(laneT), 'stun', fmt(stunUntil), 'j1', fmt(jumpTimes[nJ] or NONE), 'j2', fmt(jumpTimes[nJ - 1] or NONE))
 redis.call('EXPIRE', kP, stateTtl)
+redis.call('HSET', kLanes, pid, fmt(lane))
+redis.call('EXPIRE', kLanes, stateTtl)
 local rank
 if finishMs >= 0 then rank = redis.call('ZRANK', kFinish, pid) else rank = redis.call('ZREVRANK', kDist, pid) end
 if rank then rank = rank + 1 else rank = 0 end
@@ -210,7 +286,12 @@ local win = redis.call('ZRANGEBYSCORE', kBottles, fmt(nowRace - 500), fmt(nowRac
 local bottles = {}
 for j = 1, #win, 2 do bottles[#bottles + 1] = win[j] .. ':' .. win[j + 1] end
 
--- 7) นักวิ่งที่อยู่ใกล้ (เรียงตามระยะ) ไว้วาดเป็นเงาบนฉากของมือถือ: "id|ซม.|ตัวละคร|ชื่อ"
+-- สิ่งกีดขวางข้างหน้า (และที่เพิ่งผ่าน) "id:type:lane:ซม." ให้ client วาด
+local ow = redis.call('ZRANGEBYSCORE', kObst, fmt(distanceCm - 500), fmt(distanceCm + obstLook), 'WITHSCORES')
+local obstacles = {}
+for j = 1, #ow, 2 do obstacles[#obstacles + 1] = ow[j] .. ':' .. fmt(num(ow[j + 1], 0)) end
+
+-- 7) นักวิ่งที่อยู่ใกล้ (เรียงตามระยะ) ไว้วาดเป็นเงาบนฉากของมือถือ: "id|ซม.|ตัวละคร|ลู่|ชื่อ"
 -- ชื่อผ่าน NAME_RE ของ auth แล้ว (ไม่มี | หรือ ,)
 local near = {}
 local myR = redis.call('ZREVRANK', kDist, pid)
@@ -223,8 +304,9 @@ if myR then
   if #ids > 0 then
     local nm = redis.call('HMGET', kNames, unpack(ids))
     local av = redis.call('HMGET', kAvatars, unpack(ids))
+    local ln = redis.call('HMGET', kLanes, unpack(ids))
     for j = 1, #ids do
-      near[#near + 1] = ids[j] .. '|' .. fmt(num(cms[j], 0)) .. '|' .. (av[j] or '') .. '|' .. (nm[j] or '')
+      near[#near + 1] = ids[j] .. '|' .. fmt(num(cms[j], 0)) .. '|' .. (av[j] or '') .. '|' .. fmt(num(ln[j], 0)) .. '|' .. (nm[j] or '')
     end
   end
 end
@@ -234,4 +316,6 @@ return {
   'ok', accTaps, accJumps, gained, distanceCm, level, buffUntil, finishMs, newFinish, rank, finishers,
   table.concat(items, ','), table.concat(flags, ','), table.concat(bottles, ','), fmt(mult(level, x2Now) * 100),
   table.concat(near, ','),
+  fmt(lane), fmt(stunUntil), hit and (hit.id .. '|' .. hit.type .. '|' .. fmt(hit.cm) .. '|' .. fmt(lostCm)) or '', table.concat(obstacles, ','),
+  fmt(gained + lostCm),
 }

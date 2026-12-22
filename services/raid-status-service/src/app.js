@@ -32,11 +32,12 @@ async function buildSnapshot() {
   if (!raid) return { type: 'snapshot', status: 'idle', serverTime: Date.now() };
   const trackCm = raid.trackM * 100;
   const step = trackCm / SPREAD_BUCKETS;
+  const nowRace = race.raceMs(raid);
   const [top, players, finishers, spread] = await Promise.all([
     race.standings(raid.raidId, TOP_N).then((list) => Promise.all(list.map(async (t) => {
-      // Power Level + Power x2 ของ Top 10 (ไอคอน Power บนจอทีวี) อ่าน 2 key ต่อคน ไม่ส่งของทั้ง 300 คน
-      const [[power], buff] = await Promise.all([store.hmGet(K.player(raid.raidId, t.id), ['power']), store.get(K.buff(raid.raidId, t.id))]);
-      return { ...t, power: power === null ? config.game.powerStart : Number(power), x2: Number(buff) > Date.now() };
+      // Power Level + Power x2 + สะดุด (ชนสิ่งกีดขวาง) ของ Top 10 อ่าน 2 key ต่อคน ไม่ส่งของทั้ง 300 คน
+      const [[power, stun], buff] = await Promise.all([store.hmGet(K.player(raid.raidId, t.id), ['power', 'stun']), store.get(K.buff(raid.raidId, t.id))]);
+      return { ...t, power: power === null ? config.game.powerStart : Number(power), x2: Number(buff) > Date.now(), stunned: Number(stun) > nowRace };
     }))),
     store.zCard(K.dist(raid.raidId)),
     store.zCard(K.finish(raid.raidId)),
@@ -55,12 +56,12 @@ async function buildSnapshot() {
     startedAt: raid.startedAt,
     endsAt: raid.endsAt,
     remainingMs: raid.status === 'running' ? undefined : raid.remainingMs, // ตอนหยุด/จบ endsAt ใช้ไม่ได้
-    raceMs: race.raceMs(raid),
+    raceMs: nowRace,
     players,
     finishers,
     finishersToEnd: raid.finishersToEnd,
     spread,
-    top: top.map((t) => ({ rank: t.rank, empId: t.id, name: t.name, avatar: t.avatar, distanceM: t.distanceCm / 100, finishMs: t.finishMs, power: t.power, x2: t.x2 })),
+    top: top.map((t) => ({ rank: t.rank, empId: t.id, name: t.name, avatar: t.avatar, distanceM: t.distanceCm / 100, finishMs: t.finishMs, power: t.power, x2: t.x2, stunned: t.stunned })),
     serverTime: Date.now(),
   };
 }

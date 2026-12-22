@@ -62,6 +62,18 @@ const config = {
     bottleMix: (env.BOTTLE_MIX || '50,30,20').split(',').map(Number),
     bottleToleranceMs: int(env.BOTTLE_TOLERANCE_MS, 400), // เผื่อ latency ตอนตรวจว่าแตะขวดทันไหม
     bottleLookaheadMs: int(env.BOTTLE_LOOKAHEAD_MS, 5000), // ส่งตารางขวดให้ client ทีละช่วงเท่านี้ (กันบอทอ่านทั้งรอบ)
+    // สิ่งกีดขวาง: วางตามระยะบนสนาม (ม.) ห่างกันเฉลี่ย OBSTACLE_GAP_M (0 = ไม่มี) สัดส่วน รั้วเตี้ย,รั้วสูง,กำแพง (เปอร์เซ็นต์)
+    // รั้วเตี้ย = กระโดด 1 ครั้ง, รั้วสูง = กระโดด 2 ครั้งภายใน JUMP_AIR_MS ก่อนถึง, กำแพง = ต้องอยู่ลู่ที่โล่ง (กระโดดไม่พ้น)
+    obstacleGapM: num(env.OBSTACLE_GAP_M, 18),
+    obstacleFirstM: num(env.OBSTACLE_FIRST_M, 30), // ชิ้นแรกอยู่ที่ระยะนี้ (ช่วงแรกโล่ง)
+    obstacleEndClearM: num(env.OBSTACLE_END_CLEAR_M, 15), // ก่อนเส้นชัยโล่งเท่านี้
+    obstacleMix: (env.OBSTACLE_MIX || '40,30,30').split(',').map(Number),
+    obstacleSetbackCm: cm(env.OBSTACLE_SETBACK_M, 2), // ชนแล้วถอยจากสิ่งกีดขวาง
+    obstacleStunMs: int(env.OBSTACLE_STUN_MS, 1000), // ชนแล้วสะดุด (กดไม่มีผล) นานเท่านี้
+    obstacleLookaheadM: num(env.OBSTACLE_LOOKAHEAD_M, 45), // ส่งสิ่งกีดขวางข้างหน้าให้ client ไกลเท่านี้
+    jumpAirMs: int(env.JUMP_AIR_MS, 700), // กดกระโดดแล้วลอยอยู่นานเท่านี้
+    jumpGraceMs: int(env.JUMP_GRACE_MS, 250), // กระโดดช้ากว่าจุดข้ามไม่เกินเท่านี้ก็ยังนับ (ภาพบนจอช้ากว่าตำแหน่งใน Server เล็กน้อย)
+    laneChangeGapMs: int(env.LANE_CHANGE_GAP_MS, 150), // เปลี่ยนลู่ถี่สุดได้ทุกเท่านี้
     finishersToEnd: int(env.FINISHERS_TO_END, 10), // จบรอบเมื่อมีคนถึงเส้นชัยครบเท่านี้ (หรือหมดเวลา)
     stateTtlSec: int(env.RUN_STATE_TTL_SEC, 6 * 3600), // อายุ key สถานะผู้เล่นของรอบ (Power, ขวดที่เก็บ)
     nonceTtlSec: int(env.NONCE_TTL_SEC, 120),

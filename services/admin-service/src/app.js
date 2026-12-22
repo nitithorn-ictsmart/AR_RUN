@@ -59,14 +59,15 @@ async function raidSummary(raidId) {
     // ผู้เล่นไม่ได้อยู่ในตาราง employees: ใช้ชื่อที่บันทึกไว้ในแต่ละแถวของ log
     // อันดับ: ถึงเส้นชัยก่อน (เวลาน้อย) มาก่อน แล้วตามด้วยระยะที่วิ่งได้
     db.query(`SELECT employee_id, MAX(player_name) AS player_name,
-                     COALESCE(SUM(damage) FILTER (WHERE kind IN ('run', 'jump')), 0)::bigint AS distance_cm,
+                     COALESCE(SUM(damage) FILTER (WHERE kind IN ('run', 'jump')), 0)::bigint - COALESCE(SUM(damage) FILTER (WHERE kind = 'hit'), 0)::bigint AS distance_cm,
                      MIN(damage) FILTER (WHERE kind = 'finish') AS finish_ms,
                      COALESCE(SUM(hits) FILTER (WHERE kind = 'run'), 0)::int AS taps,
                      COALESCE(SUM(hits) FILTER (WHERE kind = 'jump'), 0)::int AS jumps,
                      COUNT(*) FILTER (WHERE kind = 'water')::int AS water,
                      COUNT(*) FILTER (WHERE kind = 'empty')::int AS empty,
                      COUNT(*) FILTER (WHERE kind = 'beer')::int AS beer,
-                     COUNT(*) FILTER (WHERE kind = 'power')::int AS power_x2
+                     COUNT(*) FILTER (WHERE kind = 'power')::int AS power_x2,
+                     COUNT(*) FILTER (WHERE kind = 'hit')::int AS hits
                 FROM damage_logs WHERE raid_id = $1
                GROUP BY employee_id
                ORDER BY finish_ms ASC NULLS LAST, distance_cm DESC LIMIT 500`, [raidId]),
@@ -80,7 +81,7 @@ async function raidSummary(raidId) {
   const ranking = players.rows.map((p, i) => ({
     rank: i + 1, name: p.player_name || `#${p.employee_id}`,
     distanceM: Number(p.distance_cm) / 100, finishMs: p.finish_ms === null ? null : Number(p.finish_ms),
-    taps: p.taps, jumps: p.jumps, water: p.water, empty: p.empty, beer: p.beer, powerX2: p.power_x2,
+    taps: p.taps, jumps: p.jumps, water: p.water, empty: p.empty, beer: p.beer, powerX2: p.power_x2, hits: p.hits,
   }));
   return {
     raid: {
@@ -205,6 +206,7 @@ function buildApp() {
     // ตารางขวดของทั้งรอบ (ZSET) สร้างครั้งเดียว ต้องเขียนก่อน current (ผู้เล่นที่เข้ามาทันทีต้องเห็นขวด)
     // key ทุกตัวผูกกับเลขรอบใหม่ จึงไม่มีค่าของรอบเก่าค้าง (ของรอบเก่าหมดอายุเองตาม TTL)
     await race.saveBottles(raid.raidId, race.generateBottles(raid.durationMs, b.bottle_gap_ms || config.game.bottleGapMs), config.game.stateTtlSec);
+    await race.saveObstacles(raid.raidId, race.generateObstacles(raid.trackM), config.game.stateTtlSec);
     await store.set(K.current, JSON.stringify(raid));
     await store.publish(K.CHANNEL, { type: 'race_start', raidId: raid.raidId, trackName: raid.name, trackM: raid.trackM, endsAt: raid.endsAt });
     log.info('raid started', { raidId: raid.raidId, trackId: b.id, by: req.user.code });

@@ -8,7 +8,9 @@ import { DEFAULT_AVATAR, drawRunnerBack } from '../avatar';
 export type StageMode = 'camera' | 'plain';
 export interface StageBottle { id: number; type: BottleType; t: number }
 /** นักวิ่งคนอื่นที่อยู่ใกล้ (จาก Server ทุกครั้งที่ส่งการกด) วาดเป็นเงาจาง ๆ บนลู่ */
-export interface StageRunner { id: number; distanceCm: number; avatar: string; name: string }
+export interface StageRunner { id: number; distanceCm: number; avatar: string; name: string; lane: number }
+/** สิ่งกีดขวางบนลู่: low/high ขวางทั้งลู่ (กระโดด 1 / 2 ครั้ง) wall ขวางทุกลู่ยกเว้น lane ที่โล่ง */
+export interface StageObstacle { id: number; type: 'low' | 'high' | 'wall'; lane: number; cm: number }
 
 const HORIZON_Y = 0.27; // เส้นขอบฟ้า (สัดส่วนความสูงจอ) ใต้ HUD ด้านบน
 const FOOT_Y = 0.64; // เท้านักวิ่งของเรา อยู่เหนือปุ่มด้านล่าง ไม่ให้นิ้วบังขวด
@@ -18,6 +20,7 @@ const FAR_M = 70; // วาดลู่ไกลสุดเท่านี้ (
 const TRACK_HALF = 0.46; // ครึ่งความกว้างลู่ตรงเท้าเรา (สัดส่วนความกว้างจอ)
 const TILE_M = 4; // แถบสีบนลู่สลับทุก 4 ม. ให้เห็นว่ากำลังวิ่ง
 const RUNNER_SCALE = 1.2;
+const LANE_W = 2 / 3; // ระยะห่างระหว่างช่อง (หน่วยความกว้างลู่ -1..1 แบ่ง 3 ช่อง)
 const PICK_PX = 56; // แตะห่างจากขวดไม่เกินนี้ถือว่าโดน
 const GHOST_ALPHA = 0.55;
 const BOTTLE: Record<BottleType, { body: string; cap: string; label?: string }> = {
@@ -26,7 +29,7 @@ const BOTTLE: Record<BottleType, { body: string; cap: string; label?: string }> 
   beer: { body: '#b8741a', cap: '#d4af37', label: '#2e7d32' },
 };
 
-/** ลู่ 3 ช่อง: ช่องที่ -1, 0, 1 (ขวดเลือกช่องจาก id ทุกคนเห็นตรงกัน, เงาคนอื่นอยู่ช่องซ้าย/ขวาสลับกัน เราอยู่ช่องกลาง) */
+/** ลู่ 3 ช่อง: ช่องที่ -1, 0, 1 (ขวดเลือกช่องจาก id ทุกคนเห็นตรงกัน, เราและคนอื่นอยู่ลู่ตามที่เลือกจริง) */
 const laneOf = (id: number) => (((id % 3) + 3) % 3) - 1;
 
 export class RunStage {
@@ -45,6 +48,12 @@ export class RunStage {
   private speed = 0; // ม./วินาที (แอนิเมชันขา)
   private phase = 0;
   private jumpT = 0;
+  private jumpDur = 0.5;
+  private jumpH = 46;
+  private lane = 0;
+  private laneShown = 0;
+  private stumbleT = 0;
+  private obstacles: StageObstacle[] = [];
   private boost = 0;
   private x2 = false;
   private power = 3;
@@ -108,6 +117,10 @@ export class RunStage {
   /** ระยะที่แสดง (เมตร) */
   setDistance(m: number) { this.distanceM = m; }
   setPower(level: number, x2: boolean) { this.power = level; this.x2 = x2; }
+  setLane(lane: number) { this.lane = lane; }
+  setObstacles(list: StageObstacle[]) { this.obstacles = list; }
+  /** ชนสิ่งกีดขวาง: จอวูบแดง ตัวสั่น */
+  stumble() { this.stumbleT = 0.9; }
 
   /** นักวิ่งที่อยู่ใกล้ชุดล่าสุดจาก Server + ระยะของเราใน Server จากคำตอบเดียวกัน (คนที่ไม่อยู่ในชุดแล้วหายไป) */
   setNearby(list: StageRunner[], myServerCm: number) {
@@ -151,7 +164,10 @@ export class RunStage {
     this.bottles.delete(id);
   }
 
-  jump() { if (this.jumpT <= 0) this.jumpT = 0.42; }
+  /** กระโดดครั้งแรก = เตี้ย, กดซ้ำตอนลอยอยู่ = สูงขึ้น (ผ่านรั้วสูง) */
+  jump() {
+    if (this.jumpT > 0) { this.jumpH = 84; this.jumpDur = 0.62; this.jumpT = this.jumpDur * 0.55; } else { this.jumpH = 46; this.jumpDur = 0.5; this.jumpT = this.jumpDur; }
+  }
   powerFx() { this.boost = 1.2; }
 
   // ---------- perspective ----------
@@ -172,6 +188,8 @@ export class RunStage {
     this.speed += (Math.max(0, Math.min(inst, 15)) - this.speed) * Math.min(1, dt * 4);
     this.phase += dt * (3 + this.speed * 3.2);
     if (this.jumpT > 0) this.jumpT = Math.max(0, this.jumpT - dt);
+    if (this.stumbleT > 0) this.stumbleT = Math.max(0, this.stumbleT - dt);
+    this.laneShown += (this.lane - this.laneShown) * Math.min(1, dt * 12);
     if (this.boost > 0) this.boost = Math.max(0, this.boost - dt);
 
     const { ctx, w, h } = this;
@@ -184,6 +202,7 @@ export class RunStage {
     // นักวิ่ง ขวด และเงาคนอื่น เรียงจากไกลไปใกล้ (ของที่ใกล้กล้องทับของที่ไกล)
     const items: { s: number; draw: () => void }[] = [];
     this.collectBottles(items, now);
+    this.collectObstacles(items);
     this.collectGhosts(items, dt);
     items.push({ s: 1, draw: () => this.drawMe() });
     items.sort((a, b) => a.s - b.s);
@@ -195,6 +214,10 @@ export class RunStage {
       this.drawBottle(p.b.type, p.x, p.y - a * 60, 1 - a, p.scale * (1 + a * 0.6));
     }
     if (this.x2 || this.boost > 0) this.drawSpeedLines(now);
+    if (this.stumbleT > 0) { // จอวูบแดงตอนชน
+      ctx.fillStyle = `rgba(255,60,60,${(this.stumbleT / 0.9) * 0.35})`;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   private drawSky() {
@@ -317,11 +340,66 @@ export class RunStage {
       const s = k >= 0 ? this.scaleAt(k * VIEW_M) : 1 - k * 2.6;
       const alpha = k > 0.9 ? (1 - k) / 0.1 : k < 0 ? 1 + k / 0.35 : 1;
       const scale = this.bottleScale(s);
-      const x = this.xAt(laneOf(b.id) * (2 / 3), s);
+      const x = this.xAt(laneOf(b.id) * LANE_W, s);
       const y = this.yAt(s) - 26 * scale + Math.sin(now / 300 + b.id) * 3 * scale;
       if (k >= 0) this.pos.set(b.id, { x, y, scale }); // แตะได้เฉพาะขวดที่ยังไม่เลยเราไป
       items.push({ s, draw: () => this.drawBottle(b.type, x, y, alpha, scale) });
     }
+  }
+
+  private collectObstacles(items: { s: number; draw: () => void }[]) {
+    for (const o of this.obstacles) {
+      const d = o.cm / 100 - this.distanceM;
+      if (d > VIEW_M * 1.5 || d < -CAM_M * 0.5) continue;
+      const s = this.scaleAt(d);
+      items.push({ s, draw: () => this.drawObstacle(o, s) });
+    }
+  }
+
+  /** รั้วเตี้ย/สูง: เสา 2 ต้น + คานลายเหลืองดำ ขวางทั้งลู่ | กำแพง: บล็อกอิฐทุกลู่ยกเว้นลู่โล่ง (มีแสงเขียวที่พื้น) */
+  private drawObstacle(o: StageObstacle, s: number) {
+    const { ctx } = this;
+    const y = this.yAt(s);
+    if (o.type === 'wall') {
+      for (const l of [-1, 0, 1]) {
+        const x1 = this.xAt(l * LANE_W - LANE_W * 0.45, s), x2 = this.xAt(l * LANE_W + LANE_W * 0.45, s), wd = x2 - x1;
+        if (l === o.lane) { // ลู่โล่ง: แสงเขียวบอกทางหนี
+          const glow = ctx.createLinearGradient(0, y - 92 * s, 0, y);
+          glow.addColorStop(0, 'rgba(61,220,151,0)'); glow.addColorStop(1, 'rgba(61,220,151,.5)');
+          ctx.fillStyle = glow; ctx.fillRect(x1, y - 92 * s, wd, 92 * s);
+          ctx.fillStyle = 'rgba(61,220,151,.85)'; ctx.fillRect(x1, y - 4 * s, wd, 8 * s);
+          continue;
+        }
+        const hgt = 92 * s;
+        ctx.fillStyle = '#9c4a3a'; ctx.fillRect(x1, y - hgt, wd, hgt);
+        ctx.fillStyle = '#b85c49'; ctx.fillRect(x1, y - hgt, wd, 9 * s); // ขอบบน
+        ctx.strokeStyle = '#6e2f24'; ctx.lineWidth = Math.max(1, 2 * s);
+        for (let r = 1; r < 5; r++) { // แนวอิฐ
+          const yy = y - hgt + (hgt / 5) * r;
+          ctx.beginPath(); ctx.moveTo(x1, yy); ctx.lineTo(x2, yy); ctx.stroke();
+          for (let c = (r % 2) * 0.5 + 0.5; c < 3; c += 1) { const xx = x1 + (wd / 3) * c; ctx.beginPath(); ctx.moveTo(xx, yy - hgt / 5); ctx.lineTo(xx, yy); ctx.stroke(); }
+        }
+        ctx.strokeStyle = '#4a1d16'; ctx.strokeRect(x1, y - hgt, wd, hgt);
+      }
+      return;
+    }
+    const xl = this.xAt(-1.04, s), xr = this.xAt(1.04, s);
+    const hgt = (o.type === 'high' ? 96 : 40) * s;
+    ctx.fillStyle = '#e8e8f0';
+    ctx.fillRect(xl - 4 * s, y - hgt - 6 * s, 8 * s, hgt + 6 * s); ctx.fillRect(xr - 4 * s, y - hgt - 6 * s, 8 * s, hgt + 6 * s);
+    const bars = o.type === 'high' ? [hgt, hgt * 0.5] : [hgt];
+    for (const by of bars) { // คานลายเหลืองดำ
+      const thick = 11 * s, seg = 16 * s;
+      for (let x = xl; x < xr; x += seg) {
+        ctx.fillStyle = Math.round((x - xl) / seg) % 2 ? '#1b1b1b' : '#ffd400';
+        ctx.fillRect(x, y - by, Math.min(seg, xr - x), thick);
+      }
+    }
+    if (o.type === 'high') { // ป้ายบอกว่าต้องกระโดด 2 ครั้ง
+      ctx.fillStyle = '#ff4d6d'; ctx.font = `900 ${Math.max(10, 20 * s)}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText('🦘🦘', (xl + xr) / 2, y - hgt - 12 * s);
+    }
+    ctx.fillStyle = '#0004'; ctx.fillRect(xl, y - 2 * s, xr - xl, 4 * s); // เงาบนพื้น
   }
 
   private collectGhosts(items: { s: number; draw: () => void }[], dt: number) {
@@ -335,7 +413,7 @@ export class RunStage {
       const d = shownM - this.distanceM;
       if (d > VIEW_M * 1.5 || d < -CAM_M * 0.45) continue; // ไกลเกินมองเห็น หรืออยู่ข้างหลังกล้อง
       const s = this.scaleAt(d);
-      const x = this.xAt((g.id % 2 ? -1 : 1) * (2 / 3), s), y = this.yAt(s);
+      const x = this.xAt(g.lane * LANE_W, s), y = this.yAt(s);
       items.push({
         s,
         draw: () => {
@@ -357,13 +435,14 @@ export class RunStage {
   }
 
   private drawMe() {
-    const { ctx, w, h } = this;
-    const x = w / 2, footY = h * FOOT_Y;
-    const jumpY = this.jumpT > 0 ? Math.sin((1 - this.jumpT / 0.42) * Math.PI) * 46 * RUNNER_SCALE : 0;
+    const { ctx, h } = this;
+    const x = this.xAt(this.laneShown * LANE_W, 1), footY = h * FOOT_Y;
+    const jumpY = this.jumpT > 0 ? Math.sin((1 - this.jumpT / this.jumpDur) * Math.PI) * this.jumpH * RUNNER_SCALE : 0;
     ctx.fillStyle = '#0006'; // เงาบนพื้น (เล็กลงเมื่อกระโดด)
     ctx.beginPath(); ctx.ellipse(x, footY, 22 * RUNNER_SCALE * (1 - jumpY / 200), 6 * RUNNER_SCALE, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save();
     ctx.translate(x, footY - jumpY); ctx.scale(RUNNER_SCALE, RUNNER_SCALE);
+    if (this.stumbleT > 0) ctx.rotate(Math.sin(this.stumbleT * 40) * 0.12 * (this.stumbleT / 0.9)); // ตัวเซ
     drawRunnerBack(ctx, 0, 0, this.avatar, {
       phase: this.phase, swing: Math.min(1, 0.2 + this.speed / 5), x2: this.x2, aura: Math.max(0, (this.power - 3) / 2),
     });

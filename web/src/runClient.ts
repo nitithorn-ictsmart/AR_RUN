@@ -6,30 +6,37 @@ export interface RunRules {
   tapCm: number; jumpCm: number; sendEveryMs: number; maxTapsPerRequest: number; maxTapsPerSec: number; maxJumpsPerSec: number;
   powerStart: number; powerMax: number; powerStep: number; maxSpeedMult: number;
   powerX2Mult: number; powerX2Sec: number; bottleTravelMs: number; bottleEffect: Record<BottleType, number>;
+  jumpAirMs: number; jumpGraceMs: number; obstacleSetbackCm: number; obstacleStunMs: number; laneChangeGapMs: number;
 }
-export interface NearbyRunner { id: number; distanceCm: number; avatar: string; name: string }
+/** low = กระโดด 1 ครั้ง, high = กระโดด 2 ครั้ง, wall = ต้องอยู่ลู่ที่โล่ง (lane) */
+export type ObstacleType = 'low' | 'high' | 'wall';
+export interface Obstacle { id: number; type: ObstacleType; lane: number; cm: number }
+export interface ObstacleHit { id: number; type: ObstacleType; cm: number; lostCm: number }
+export interface NearbyRunner { id: number; distanceCm: number; avatar: string; name: string; lane: number }
 export interface RunState { distanceCm: number; power: number; buffUntil: number; finished: boolean; finishMs: number | null; rank: number | null }
 interface SessionRes {
   nonce: string; trackName: string; trackM: number; durationMs: number; serverNow: number; raceMs: number;
-  rules: RunRules; state: RunState; bottles: Bottle[];
+  rules: RunRules; state: RunState; bottles: Bottle[]; lane: number; obstacles: Obstacle[];
 }
 interface ItemResult { id: number; ok: boolean; type?: BottleType; delta?: number; reason?: string }
 interface TapRes {
   nonce: string | null; gainedCm: number; distanceCm: number; power: number; mult: number; buffUntil: number;
   items: ItemResult[]; finished: boolean; finishMs: number | null; rank: number | null; serverNow: number; raceMs: number; bottles: Bottle[];
-  nearby?: NearbyRunner[];
+  nearby?: NearbyRunner[]; lane: number; stunUntil: number; hit: ObstacleHit | null; obstacles: Obstacle[];
 }
 interface SkillRes { nonce: string; mult: number; buffUntil: number }
 
 export interface RunCallbacks {
   onState: (s: RunState) => void;
   onItems?: (items: ItemResult[]) => void;
+  onHit?: (hit: { type: ObstacleType; lostCm: number }) => void; // ชนสิ่งกีดขวาง (ทำนายเอง หรือ Server แจ้ง)
   onFinish?: (s: RunState) => void;
   onEnded: (reason: string) => void;
   onError: (message: string) => void;
 }
 
-const MAX_EVENTS = 10;
+const MAX_EVENTS = 30; // ตรงกับ attack-service
+const MAX_JUMP_EVENTS = 12;
 const IDLE_REFRESH_MS = 2000; // ไม่มีการกดเลยก็ยังขอสถานะ/ขวดชุดใหม่เป็นระยะ
 
 // ส่งการวิ่งตาม nonce chain: ส่งได้ทีละคำขอ, รวมการกด 2 ปุ่ม + การแตะขวดเป็นชุดทุก sendEveryMs, สกิลได้ลำดับก่อน
@@ -44,12 +51,21 @@ export class RunClient {
   bottles = new Map<number, Bottle>();
   taken = new Set<number>(); // ขวดที่แตะแล้ว (ซ่อนทันที)
   nearby: NearbyRunner[] = []; // นักวิ่งที่อยู่ใกล้ (ข้างหน้า/ข้างหลัง) จากคำตอบ /tap ล่าสุด
+  obstacles = new Map<number, Obstacle>(); // สิ่งกีดขวางที่ Server ส่งมา (ข้างหน้าไม่เกิน OBSTACLE_LOOKAHEAD_M)
+  lane = 0; // ลู่ของเรา (-1, 0, 1) เปลี่ยนที่เครื่องทันที แล้วส่งให้ Server ตัดสินตอนข้ามสิ่งกีดขวาง
+  private laneT = -1e9;
+  private jumpTimes: number[] = []; // เวลาแข่งที่กดกระโดดล่าสุด ไว้ทำนายว่าข้ามสิ่งกีดขวางได้ไหม
+  private stunUntil = 0; // เวลาแข่งที่สะดุดจนถึง
+  private cleared = new Set<number>(); // สิ่งกีดขวางที่ตัดสินบนจอแล้ว (ผ่านหรือชน) ไม่ตัดสินซ้ำ
+  private lastHit = { id: 0, at: 0 }; // ชนล่าสุดที่แสดงไปแล้ว (ไม่แจ้งซ้ำตอน Server ยืนยัน)
+  private hold: { cm: number; at: number } | null = null; // ชนแล้ว: ห้ามทำนายเลยจุดนี้จนกว่า Server จะตอบชุดที่ส่งหลังชน
+  private sentAt = 0;
   private anchor = { raceMs: 0, localAt: 0, running: false };
   private clockOffset = 0; // serverNow - Date.now()
   private nonce: string | null = null;
   private pendingTaps = 0;
   private pendingJumps = 0;
-  private pendingEvents: { type: 'collect'; id: number; t: number; delta: number }[] = [];
+  private pendingEvents: ({ type: 'collect'; id: number; t: number; delta: number } | { type: 'jump'; t: number } | { type: 'lane'; lane: number; t: number })[] = [];
   private skillQueue: { skill: Skill; resolve: (r: SkillRes | null) => void }[] = [];
   private busy = false;
   private stopped = false;
@@ -84,7 +100,7 @@ export class RunClient {
 
   /** Power Level ที่ทำนายรวมขวดที่แตะแล้วแต่ยังไม่ได้ส่ง */
   predictedPower() {
-    const p = this.pendingEvents.reduce((acc, e) => acc + e.delta, this.state.power);
+    const p = this.pendingEvents.reduce((acc, e) => acc + (e.type === 'collect' ? e.delta : 0), this.state.power);
     return Math.min(this.rules?.powerMax ?? 5, Math.max(0, p));
   }
 
@@ -102,7 +118,32 @@ export class RunClient {
     const jumps = Math.min(this.pendingJumps, Math.ceil((r.sendEveryMs / 1000) * r.maxJumpsPerSec));
     const taps = this.pendingTaps + (this.pendingJumps - jumps);
     const pending = (taps * r.tapCm + jumps * r.jumpCm) * this.speedMult();
-    return Math.min(this.trackM * 100, this.state.distanceCm + pending);
+    const cm = Math.min(this.trackM * 100, this.state.distanceCm + pending);
+    return this.hold ? Math.min(cm, this.hold.cm) : cm;
+  }
+
+  stunned() { return this.raceNow() < this.stunUntil; }
+
+  /** ตัดสินสิ่งกีดขวางที่ภาพบนจอเพิ่งวิ่งผ่าน ด้วยกติกาเดียวกับ Server (Server ตัดสินจริงอีกครั้ง) */
+  private judge(fromCm: number, toCm: number) {
+    const r = this.rules;
+    for (const o of [...this.obstacles.values()].sort((a, b) => a.cm - b.cm)) {
+      if (o.cm <= fromCm || o.cm > toCm || o.cm <= this.state.distanceCm || this.cleared.has(o.id)) continue;
+      this.cleared.add(o.id);
+      const t = this.raceNow();
+      const jumps = this.jumpTimes.filter((j) => j <= t + r.jumpGraceMs && j >= t - r.jumpAirMs).length;
+      const ok = o.type === 'wall' ? this.lane === o.lane : jumps >= (o.type === 'high' ? 2 : 1);
+      if (ok) continue;
+      this.shownCm = Math.max(0, o.cm - r.obstacleSetbackCm);
+      this.stunUntil = t + r.obstacleStunMs;
+      this.hold = { cm: this.shownCm, at: Date.now() };
+      this.lastHit = { id: o.id, at: Date.now() };
+      this.cleared.delete(o.id); // ถอยแล้วต้องข้ามอีกรอบ
+      this.pendingTaps = 0;
+      this.pendingJumps = 0;
+      this.cb.onHit?.({ type: o.type, lostCm: r.obstacleSetbackCm });
+      return;
+    }
   }
 
   /** ระยะที่แสดงบนจอ: lerp เข้าหาค่าที่ทำนาย (เรียกทุกเฟรม) */
@@ -111,13 +152,31 @@ export class RunClient {
     const now = performance.now();
     const dt = this.shownAt ? Math.min(0.1, (now - this.shownAt) / 1000) : 1;
     this.shownAt = now;
+    const from = this.shownCm;
     this.shownCm += (target - this.shownCm) * Math.min(1, dt * 8);
     if (Math.abs(target - this.shownCm) < 0.5) this.shownCm = target;
+    if (this.rules && !this.finished) this.judge(from, this.shownCm);
     return this.shownCm;
   }
 
-  run() { if (this.canPress()) this.pendingTaps = Math.min(this.pendingTaps + 1, this.rules.maxTapsPerRequest * 2); }
-  jump() { if (this.canPress()) this.pendingJumps = Math.min(this.pendingJumps + 1, this.rules.maxTapsPerRequest * 2); }
+  run() { if (this.canPress() && !this.stunned()) this.pendingTaps = Math.min(this.pendingTaps + 1, this.rules.maxTapsPerRequest * 2); }
+  jump() {
+    if (!this.canPress() || this.stunned()) return;
+    this.pendingJumps = Math.min(this.pendingJumps + 1, this.rules.maxTapsPerRequest * 2);
+    const t = Math.round(this.raceNow());
+    this.jumpTimes = [...this.jumpTimes.slice(-5), t];
+    if (this.pendingEvents.filter((e) => e.type === 'jump').length < MAX_JUMP_EVENTS) this.pendingEvents.push({ type: 'jump', t });
+  }
+  /** เปลี่ยนลู่ทีละช่อง (dir = -1 ซ้าย, 1 ขวา) คืน true ถ้าเปลี่ยนได้ */
+  changeLane(dir: -1 | 1): boolean {
+    const t = Math.round(this.raceNow());
+    const target = Math.max(-1, Math.min(1, this.lane + dir));
+    if (!this.canPress() || target === this.lane || t - this.laneT < this.rules.laneChangeGapMs || this.pendingEvents.length >= MAX_EVENTS) return false;
+    this.lane = target;
+    this.laneT = t;
+    this.pendingEvents.push({ type: 'lane', lane: target, t });
+    return true;
+  }
   private canPress() { return !this.stopped && !!this.rules && !this.finished && this.anchor.running; }
 
   /** แตะขวด: คืนผลที่ทำนายไว้ (Server ตัดสินจริงอีกครั้ง) */
@@ -139,6 +198,11 @@ export class RunClient {
     if (running) this.needSession = !this.nonce;
   }
 
+  private syncObstacles(list: Obstacle[], distanceCm: number) {
+    for (const o of list) this.obstacles.set(o.id, o);
+    for (const [id, o] of this.obstacles) if (o.cm < distanceCm - 1000) { this.obstacles.delete(id); this.cleared.delete(id); }
+  }
+
   private sync(serverNow: number, raceMs: number, bottles: Bottle[]) {
     this.clockOffset = serverNow - Date.now();
     this.anchor = { raceMs, localAt: Date.now(), running: true };
@@ -154,6 +218,9 @@ export class RunClient {
     this.trackM = s.trackM;
     this.durationMs = s.durationMs;
     this.state = s.state;
+    this.lane = s.lane;
+    this.hold = null;
+    this.syncObstacles(s.obstacles, s.state.distanceCm);
     if (!this.shownAt) this.shownCm = s.state.distanceCm;
     this.sync(s.serverNow, s.raceMs, s.bottles);
     this.cb.onState(this.state);
@@ -179,7 +246,9 @@ export class RunClient {
 
     this.busy = true;
     this.lastSend = Date.now();
+    this.sentAt = this.lastSend;
     const nonce = this.nonce;
+    const sent = this.sentAt;
     this.nonce = null;
     try {
       if (skill) {
@@ -196,13 +265,21 @@ export class RunClient {
         this.pendingTaps -= taps;
         this.pendingJumps -= jumps;
         const r = await api<TapRes>('/api/attack/tap', {
-          body: { nonce, taps, jumps, events: events.map(({ type, id, t }) => ({ type, id, t })) }, as: 'player',
+          body: { nonce, taps, jumps, events: events.map((e) => (e.type === 'collect' ? { type: e.type, id: e.id, t: e.t } : e)) }, as: 'player',
         });
         this.nonce = r.nonce;
         const wasFinished = this.finished;
         this.state = { distanceCm: r.distanceCm, power: r.power, buffUntil: r.buffUntil, finished: r.finished, finishMs: r.finishMs, rank: r.rank };
         this.sync(r.serverNow, r.raceMs, r.bottles);
         this.nearby = r.nearby ?? [];
+        this.stunUntil = Math.max(this.stunUntil, r.stunUntil);
+        this.syncObstacles(r.obstacles, r.distanceCm);
+        if (this.hold && this.hold.at < sent) this.hold = null; // Server ตัดสินชุดที่ส่งหลังชนแล้ว
+        if (r.hit) { // Server ตัดสินว่าชน: ถ้าบนจอยังไม่ได้แสดงว่าชน แจ้งตอนนี้
+          if (this.lastHit.id !== r.hit.id || Date.now() - this.lastHit.at > 3000) this.cb.onHit?.({ type: r.hit.type, lostCm: r.hit.lostCm });
+          this.lastHit = { id: r.hit.id, at: Date.now() };
+          this.cleared.delete(r.hit.id);
+        }
         if (r.items.length) this.cb.onItems?.(r.items);
         this.cb.onState(this.state);
         if (!wasFinished && this.finished) this.cb.onFinish?.(this.state);

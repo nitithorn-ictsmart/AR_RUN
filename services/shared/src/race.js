@@ -48,6 +48,36 @@ const parseBottle = (member, t) => {
   return { id: Number(id), type, t: Number(t) };
 };
 
+// สุ่มตารางสิ่งกีดขวางของทั้งรอบครั้งเดียวตอนเริ่ม (ทุกคนเจอชุดเดียวกัน) วางตาม "ระยะบนสนาม" ไม่ใช่ตามเวลา
+// type: low (กระโดด 1 ครั้ง) / high (กระโดด 2 ครั้ง) / wall (ต้องอยู่ลู่ที่โล่ง) lane = ลู่ที่โล่งของกำแพง (-1, 0, 1) รั้วเตี้ย/สูงขวางทั้งลู่ ใช้ 0
+const OBSTACLE_TYPES = ['low', 'high', 'wall'];
+function generateObstacles(trackM, gapM = G.obstacleGapM) {
+  if (!(gapM > 0)) return [];
+  const mix = G.obstacleMix;
+  const total = mix.reduce((a, b) => a + b, 0);
+  const out = [];
+  let m = G.obstacleFirstM;
+  while (m < trackM - G.obstacleEndClearM) {
+    let r = crypto.randomInt(total);
+    let type = OBSTACLE_TYPES[0];
+    for (let i = 0; i < mix.length; i++) { if (r < mix[i]) { type = OBSTACLE_TYPES[i]; break; } r -= mix[i]; }
+    out.push({ id: out.length + 1, type, lane: type === 'wall' ? crypto.randomInt(3) - 1 : 0, cm: Math.round(m * 100) });
+    m += gapM * (0.7 + crypto.randomInt(61) / 100); // ห่าง 70–130% ของค่าเฉลี่ย
+  }
+  return out;
+}
+const saveObstacles = (raidId, list, ttlSec) => getStore().del(K.obstacles(raidId)).then(() => getStore().zAddMany(K.obstacles(raidId), list.map((o) => ({ member: `${o.id}:${o.type}:${o.lane}`, score: o.cm }))))
+  .then(() => getStore().expire(K.obstacles(raidId), ttlSec));
+const parseObstacle = (member, cm) => {
+  const [id, type, lane] = String(member).split(':');
+  return { id: Number(id), type, lane: Number(lane), cm: Number(cm) };
+};
+// สิ่งกีดขวางที่ client ควรเห็น: ที่เพิ่งผ่านไป + ข้างหน้าไกลสุด OBSTACLE_LOOKAHEAD_M
+async function obstacleWindow(raidId, distanceCm) {
+  const rows = await getStore().zRangeByScore(K.obstacles(raidId), Math.floor(distanceCm - 500), Math.floor(distanceCm + G.obstacleLookaheadM * 100));
+  return rows.map((r) => parseObstacle(r.member, r.score));
+}
+
 // ขวดที่ client ควรเห็นตอนนี้ + ล่วงหน้า BOTTLE_LOOKAHEAD_MS (ไม่ส่งทั้งรอบ กันบอทอ่านล่วงหน้า)
 async function bottleWindow(raidId, nowRaceMs) {
   const rows = await getStore().zRangeByScore(K.bottles(raidId), Math.floor(nowRaceMs - 500), Math.floor(nowRaceMs + G.bottleTravelMs + G.bottleLookaheadMs));
@@ -76,4 +106,7 @@ async function standings(raidId, n) {
   ].map((x, i) => ({ rank: i + 1, ...x, name: names[i] || `#${x.id}`, avatar: normalizeAvatar(avatars[i]) }));
 }
 
-module.exports = { BOTTLE_EFFECT, raceMs, generateBottles, saveBottles, parseBottle, bottleWindow, standings };
+module.exports = {
+  BOTTLE_EFFECT, raceMs, generateBottles, saveBottles, parseBottle, bottleWindow,
+  generateObstacles, saveObstacles, parseObstacle, obstacleWindow, standings,
+};

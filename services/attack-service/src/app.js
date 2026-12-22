@@ -3,7 +3,7 @@
 //
 // โปรโตคอล (Blueprint ข้อ 4.1–4.2):
 //   POST /api/attack/session                → nonce แรก + กติกาของรอบ + สถานะตัวเอง + ขวดช่วงแรก (ขอใหม่ = chain เก่าใช้ไม่ได้)
-//   POST /api/attack/tap   {nonce, taps, jumps, events:[{type:'collect', id, t}]}
+//   POST /api/attack/tap   {nonce, taps, jumps, events:[{type:'collect', id, t} | {type:'jump', t} | {type:'lane', lane, t}]}
 //                                            → client รวมการกด 2 ปุ่ม + การแตะขวดไว้แล้วส่งทุก TAP_SEND_EVERY_MS
 //                                              ตรวจ nonce, เพดาน, ขวด, ระยะ, เส้นชัย ทั้งหมดใน lua/tap.lua ครั้งเดียว
 //   POST /api/attack/skill {nonce, skill:'power'} → ใช้ charge จากควิซ: Power x2 ชั่วคราว
@@ -15,17 +15,18 @@ const {
 } = require('@ar-raid/shared');
 
 const G = config.game;
-const MAX_EVENTS = 10; // ขวดที่แตะได้ใน 1 ชุด (ขวดห่างกัน ~2.5 วิ ส่งทุก 1 วิ จึงเกินนี้ไม่ได้ถ้าเป็นคน)
+const MAX_EVENTS = 30; // แตะขวด + กระโดด + เปลี่ยนลู่ รวมกันใน 1 ชุด (ส่งทุก 1 วินาที คนกดได้ไม่เกินนี้)
 const RULES = {
   tapCm: G.tapCm, jumpCm: G.jumpCm, sendEveryMs: G.tapSendEveryMs, maxTapsPerRequest: G.maxTapsPerRequest,
   maxTapsPerSec: G.maxTapsPerSec, maxJumpsPerSec: G.maxJumpsPerSec,
   powerStart: G.powerStart, powerMax: G.powerMax, powerStep: G.powerStep, maxSpeedMult: G.maxSpeedMult,
   powerX2Mult: G.powerX2Mult, powerX2Sec: G.powerX2Sec,
   bottleTravelMs: G.bottleTravelMs, bottleEffect: race.BOTTLE_EFFECT,
+  jumpAirMs: G.jumpAirMs, jumpGraceMs: G.jumpGraceMs, obstacleSetbackCm: G.obstacleSetbackCm, obstacleStunMs: G.obstacleStunMs, laneChangeGapMs: G.laneChangeGapMs,
 };
 
 // ---------- Log: รวมแล้ว insert เป็นชุดทุก 1 วินาที เพื่อไม่ให้ PostgreSQL รับโหลดหนัก ----------
-// kind: run/jump (damage = ซม.ที่ได้), water/empty/beer (แตะขวด), power (ใช้สกิล), finish (damage = เวลาแข่งที่ถึง ms)
+// kind: run/jump (damage = ซม.ที่ได้), hit (ชนสิ่งกีดขวาง damage = ซม.ที่ถอยหลัง), water/empty/beer (แตะขวด), power (ใช้สกิล), finish (damage = เวลาแข่งที่ถึง ms)
 let buffer = [];
 async function flushLogs() {
   if (!buffer.length) return;
@@ -92,7 +93,8 @@ async function rankOf(raidId, empId, finished) {
   return r === null ? null : Number(r) + 1;
 }
 
-// คำตอบของ tap.lua: { 'ok', accTaps, accJumps, gained, distanceCm, power, buffUntil, finishMs, newFinish, rank, finishers, items, flags, bottles, mult×100, near }
+// คำตอบของ tap.lua: { 'ok', accTaps, accJumps, gained (สุทธิ อาจติดลบเมื่อชน), distanceCm, power, buffUntil, finishMs, newFinish, rank, finishers, items, flags, bottles, mult×100, near,
+//   lane, stunUntil, hit, obstacles, gross (ระยะก่อนหักตอนชน) }
 function parseTap(r) {
   const items = r[11] ? String(r[11]).split(',').map((s) => {
     const [id, ok, a, b] = s.split('|');
@@ -107,11 +109,19 @@ function parseTap(r) {
     buffUntil: Number(r[6]), finishMs: Number(r[7]) >= 0 ? Number(r[7]) : null, newFinish: Number(r[8]) === 1,
     rank: Number(r[9]) || null, finishers: Number(r[10]), items, flags: r[12] ? String(r[12]).split(',') : [], bottles,
     mult: Number(r[14]) / 100,
-    // นักวิ่งที่อยู่ใกล้ "id|ซม.|ตัวละคร|ชื่อ" (ชื่อไม่มี | หรือ , ตาม NAME_RE)
+    // นักวิ่งที่อยู่ใกล้ "id|ซม.|ตัวละคร|ลู่|ชื่อ" (ชื่อไม่มี | หรือ , ตาม NAME_RE)
     nearby: r[15] ? String(r[15]).split(',').map((s) => {
-      const [nid, cm, avatar, ...name] = s.split('|');
-      return { id: Number(nid), distanceCm: Number(cm), avatar: normalizeAvatar(avatar), name: name.join('|') || `#${nid}` };
+      const [nid, cm, avatar, lane, ...name] = s.split('|');
+      return { id: Number(nid), distanceCm: Number(cm), avatar: normalizeAvatar(avatar), lane: Number(lane) || 0, name: name.join('|') || `#${nid}` };
     }) : [],
+    lane: Number(r[16]) || 0,
+    stunUntil: Number(r[17]) || 0,
+    hit: r[18] ? (([id, type, cm, lost]) => ({ id: Number(id), type, cm: Number(cm), lostCm: Number(lost) }))(String(r[18]).split('|')) : null,
+    obstacles: r[19] ? String(r[19]).split(',').map((s) => {
+      const i = s.lastIndexOf(':');
+      return race.parseObstacle(s.slice(0, i), s.slice(i + 1));
+    }) : [],
+    grossCm: Number(r[20]),
   };
 }
 
@@ -132,10 +142,11 @@ function buildApp() {
     await store.zAdd(K.dist(raid.raidId), 0, id, { nx: true }); // ให้ขึ้นในรายชื่อผู้แข่งตั้งแต่เข้ามา
     const now = Date.now();
     const nowRace = race.raceMs(raid, now);
-    const [buffRaw, distanceCm, finishMs, bottles] = await Promise.all([
+    const [buffRaw, distanceCm, finishMs, bottles, laneRaw] = await Promise.all([
       store.get(K.buff(raid.raidId, id)), store.zScore(K.dist(raid.raidId), id), store.zScore(K.finish(raid.raidId), id),
-      race.bottleWindow(raid.raidId, nowRace),
+      race.bottleWindow(raid.raidId, nowRace), store.hmGet(pKey, ['lane']),
     ]);
+    const obstacles = await race.obstacleWindow(raid.raidId, Number(distanceCm) || 0);
     const buffUntil = Number(buffRaw) > now ? Number(buffRaw) : 0;
     res.json({
       nonce: await issueNonce(raid.raidId, id),
@@ -152,6 +163,8 @@ function buildApp() {
         buffUntil, finishMs, finished: finishMs !== null, rank: await rankOf(raid.raidId, id, finishMs !== null),
       },
       bottles,
+      lane: Number(laneRaw[0]) || 0,
+      obstacles,
     });
   });
 
@@ -163,11 +176,15 @@ function buildApp() {
     const jumps = intField(req.body?.jumps ?? 0, 'jumps', { min: 0, max: 1000 });
     const events = req.body?.events ?? [];
     if (!Array.isArray(events) || events.length > MAX_EVENTS) throw new HttpError(400, 'invalid_input', `events ต้องเป็นรายการไม่เกิน ${MAX_EVENTS} ข้อ`);
+    // ส่งให้ Lua เป็นสามตัวต่อ event: kind (c แตะขวด / j กระโดด / l เปลี่ยนลู่), ค่า (id ขวด / 0 / ลู่ปลายทาง), เวลาแข่ง
+    const EVENT_KIND = { collect: 'c', jump: 'j', lane: 'l' };
     const evArgs = events.flatMap((ev, i) => {
-      if (!ev || ev.type !== 'collect') throw new HttpError(400, 'invalid_input', `events[${i}] ไม่ถูกต้อง`);
-      const bid = intField(ev.id, `events[${i}].id`, { min: 1, max: 100000 });
+      const kind = ev && EVENT_KIND[ev.type];
+      if (!kind) throw new HttpError(400, 'invalid_input', `events[${i}] ไม่ถูกต้อง`);
+      const value = kind === 'c' ? intField(ev.id, `events[${i}].id`, { min: 1, max: 100000 })
+        : kind === 'l' ? intField(ev.lane, `events[${i}].lane`, { min: -1, max: 1 }) : 0;
       const t = Number.isFinite(ev.t) ? Math.round(ev.t) : -1; // -1 = ใช้เวลาปัจจุบันของ Server
-      return [bid, t < 0 ? '' : t];
+      return [kind, value, t < 0 ? '' : t];
     });
 
     const id = req.user.id;
@@ -177,11 +194,13 @@ function buildApp() {
     const raw = await getStore().runLua('tap', [
       K.nonce(raid.raidId, id), K.player(raid.raidId, id), K.buff(raid.raidId, id), K.bottles(raid.raidId),
       K.got(raid.raidId, id), K.dist(raid.raidId), K.finish(raid.raidId), K.names(raid.raidId), K.avatars(raid.raidId),
+      K.obstacles(raid.raidId), K.lanes(raid.raidId),
     ], [
       nonce, nextNonce, G.nonceTtlSec, now, nowRace, taps, jumps, raid.trackM * 100, G.stateTtlSec,
       G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
       G.powerStart, G.powerMax, G.powerStep, G.maxSpeedMult, G.powerX2Mult, G.bottleTravelMs, G.bottleToleranceMs,
-      G.bottleLookaheadMs, id, events.length, ...evArgs,
+      G.bottleLookaheadMs, id, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs,
+      events.length, ...evArgs,
     ]);
     if (raw[0] === 'bad_nonce') {
       await flag(raid.raidId, req.user, 'bad_nonce', { hadNonce: Number(raw[1]) === 1 });
@@ -191,13 +210,16 @@ function buildApp() {
     for (const reason of r.flags) await flag(raid.raidId, req.user, reason, { taps, jumps, events: events.length, nowRace });
 
     // log (batch): ระยะแยกตามปุ่ม, การแตะขวดที่มีผล, เส้นชัย
+    // ระยะรวมก่อนหักตอนชน (grossCm) แยกเป็นวิ่ง/กระโดด ส่วนที่ถอยหลังตอนชนลงเป็น 'hit'
+    // ผลรวม run + jump − hit ใน log จึงเท่ากับระยะใน Redis พอดี
     const baseCm = r.accTaps * G.tapCm + r.accJumps * G.jumpCm;
-    if (r.gained > 0 && baseCm > 0) {
-      // ปัดส่วนวิ่งเป็นจำนวนเต็ม แล้วให้ส่วนกระโดด = ที่เหลือ ผลรวมใน log จึงเท่ากับ gained พอดี
-      const runCm = r.accJumps ? Math.round((r.gained * r.accTaps * G.tapCm) / baseCm) : r.gained;
+    if (r.grossCm > 0 && baseCm > 0) {
+      // ปัดส่วนวิ่งเป็นจำนวนเต็ม แล้วให้ส่วนกระโดด = ที่เหลือ
+      const runCm = r.accJumps ? Math.round((r.grossCm * r.accTaps * G.tapCm) / baseCm) : r.grossCm;
       if (r.accTaps) logRow(raid, req.user, 'run', r.accTaps, runCm);
-      if (r.accJumps) logRow(raid, req.user, 'jump', r.accJumps, r.gained - runCm);
+      if (r.accJumps) logRow(raid, req.user, 'jump', r.accJumps, r.grossCm - runCm);
     }
+    if (r.hit) logRow(raid, req.user, 'hit', 1, r.hit.lostCm);
     for (const it of r.items) if (it.ok) logRow(raid, req.user, it.type, 1, 0);
 
     let ended = false;
@@ -218,6 +240,7 @@ function buildApp() {
       buffUntil: r.buffUntil > now ? r.buffUntil : 0, items: r.items,
       finished: r.finishMs !== null, finishMs: r.finishMs, rank: r.rank,
       serverNow: now, raceMs: nowRace, bottles: r.bottles, nearby: r.nearby,
+      lane: r.lane, stunUntil: r.stunUntil, hit: r.hit, obstacles: r.obstacles,
     });
   });
 

@@ -170,11 +170,12 @@
                         <thead><tr><th>โจทย์</th><th>กติกา</th><th>ฝั่ง Server (ห้ามเชื่อ Client)</th></tr></thead>
                         <tbody>
                             <tr><td class="k">1. กดวิ่งเร็ว</td><td>ปุ่ม <strong>วิ่ง</strong> (ล่างขวา) แตะรัว 1 แตะ = 1 ก้าว ยิ่งแตะเร็วยิ่งวิ่งเร็ว</td><td>ระยะ = จำนวนแตะที่ Server ยอมรับ × <code class="c">METERS_PER_TAP</code> × ตัวคูณ Power Level × ตัวคูณ Power ×2 จำนวนกดรวมรับไม่เกิน <code class="c">MAX_TAPS_PER_SEC</code> × เวลาจริงที่ผ่านไป</td></tr>
-                            <tr><td class="k">2. กระโดด (รัว)</td><td>ปุ่ม <strong>กระโดด</strong> (ล่างซ้าย) เป็นปุ่มกดรัวปุ่มที่ 2 ได้ระยะต่อครั้งมากกว่าก้าววิ่ง ใช้สองนิ้วโป้งกดสลับกับปุ่มวิ่ง ไม่มีการกระโดดหลบสิ่งกีดขวาง</td><td>Client ส่ง <code class="c">taps</code> / <code class="c">jumps</code> แยกกันในชุดเดียว Server รวมสองปุ่มแล้วจำกัดที่เพดานรวม และจำกัดกระโดดเอง <code class="c">MAX_JUMPS_PER_SEC</code> (ส่วนเกินนับเป็นก้าววิ่ง) กันไม่ให้ทุกคนกดแต่ปุ่มกระโดด</td></tr>
+                            <tr><td class="k">2. กระโดด (รัว)</td><td>ปุ่ม <strong>กระโดด</strong> (ล่างซ้าย) เป็นปุ่มกดรัวปุ่มที่ 2 ได้ระยะต่อครั้งมากกว่าก้าววิ่ง ใช้สองนิ้วโป้งกดสลับกับปุ่มวิ่ง และใช้กระโดดข้ามรั้วได้ (ข้อ 7)</td><td>Client ส่ง <code class="c">taps</code> / <code class="c">jumps</code> แยกกันในชุดเดียว Server รวมสองปุ่มแล้วจำกัดที่เพดานรวม และจำกัดกระโดดเอง <code class="c">MAX_JUMPS_PER_SEC</code> (ส่วนเกินนับเป็นก้าววิ่ง) กันไม่ให้ทุกคนกดแต่ปุ่มกระโดด</td></tr>
                             <tr><td class="k">3. Power ×2</td><td>ตอบควิซถูก → ได้ 1 charge → กดปุ่ม <strong>Power ×2</strong> (กลางล่าง) วิ่งเร็วขึ้นเท่าตัว <code class="c">POWER_X2_SEC=8</code> วินาที ใช้ซ้ำได้เมื่อชาร์จใหม่</td><td>ตรวจคำตอบที่ Server, charge อยู่ใน Redis, บัฟเป็น key TTL <code class="c">buff:{playerId}</code> ตัวคูณคำนวณใน <code class="c">/tap</code> เท่านั้น cooldown ตอบควิซ 15 วินาทีต่อคน</td></tr>
                             <tr><td class="k">4. ขวดไหลมา ×2 ความเร็ว</td><td>ขวดโผล่ที่ขอบฟ้า (ไกล 36 ม.) แล้ววิ่งเข้าหานักวิ่งเร็ว <strong>อย่างน้อย 2 เท่าของฉากหลัง</strong> (36 ม. ใน 2 วินาที = 18 ม./วินาที เทียบนักวิ่ง 2–7 ม./วินาที) เห็นล่วงหน้า ~2 วินาทีก่อนถึงตัวนักวิ่ง (<code class="c">BOTTLE_TRAVEL_MS=2000</code>)</td><td>Server สร้างตารางขวดตอนเริ่มรอบจาก seed <code class="c">{id, type, tHit}</code> ทุกคนเจอชุดเดียวกัน ส่งให้ Client ทีละช่วง ~5 วินาทีข้างหน้า (กันบอทอ่านทั้งรอบ)</td></tr>
                             <tr><td class="k">5. กดน้ำ คนมือไวจะแซง</td><td><strong>แตะที่ขวดน้ำ</strong>บนจอเพื่อเก็บ → <strong>Power Level +1</strong> ทักษะมือและสายตาสร้างความต่างได้ ไม่ใช่แค่แตะรัวเก่ง ไม่มี rubber-band ช่วยคนตามหลัง</td><td>เก็บได้คนละครั้งต่อขวด (<code class="c">SADD got:{playerId}</code> คืน 0 = ซ้ำ) ต้องแตะในช่วงที่ขวดมองเห็นได้ ± tolerance 300–400ms</td></tr>
                             <tr><td class="k">6. ขวดน้ำเปล่า / ขวดเบียร์ พลังลด 1 / 2</td><td>เป็น <strong>กับดัก</strong>: เผลอแตะขวดเปล่า <strong>−1</strong>, ขวดเบียร์ <strong>−2</strong> Power Level (ต่ำสุด 0) นักวิ่งชะลอ ถ้าไม่แตะปล่อยผ่านไม่เสียอะไร</td><td>ขวดทุกแบบใช้ event <code class="c">collect</code> เดียวกัน Server ดูประเภทจากตารางขวดเองแล้วคิดผล (+1 / −1 / −2) Client ส่งประเภทมาไม่ได้</td></tr>
+                            <tr><td class="k">7. สิ่งกีดขวาง + เปลี่ยนลู่ (เพิ่ม 22 ธ.ค.)</td><td>บนสนามมี <strong>รั้วเตี้ย</strong> (กระโดด 1 ครั้งก่อนถึง) <strong>รั้วสูง</strong> (กระโดด 2 ครั้งติดกัน) และ <strong>กำแพง</strong> (กระโดดไม่พ้น ต้องปัดซ้าย/ขวาไปลู่ที่โล่ง) วางตามระยะบนสนาม ห่างกันเฉลี่ย 18 ม. ชนแล้ว <strong>ถอยกลับ 2 ม. และสะดุด 1 วินาที</strong> (กดไม่ได้ระยะ) แล้วต้องข้ามใหม่ ลู่มี 3 ช่อง (ซ้าย/กลาง/ขวา) ปัดบนฉากเพื่อเปลี่ยนทีละช่อง</td><td>ตารางสิ่งกีดขวางสุ่มครั้งเดียวตอนเริ่มรอบ (ZSET <code class="c">obstacles</code> ทุกคนเจอชุดเดียวกัน) Client ส่ง event <code class="c">jump</code> / <code class="c">lane</code> พร้อมเวลาแข่ง ตอนระยะข้ามจุดสิ่งกีดขวางในชุดนั้น <code class="c">tap.lua</code> คำนวณเวลาที่ข้าม แล้วดูว่าเวลานั้นอยู่ลู่ไหนและกระโดดไว้กี่ครั้งใน <code class="c">JUMP_AIR_MS</code> ก่อนข้าม (หรือไม่เกิน <code class="c">JUMP_GRACE_MS</code> หลังข้าม) ไม่ผ่านคือชน Client ทำนายผลบนจอด้วยกติกาเดียวกัน แต่ Server ตัดสินจริง เปลี่ยนลู่ถี่เกิน <code class="c">LANE_CHANGE_GAP_MS</code> ถูกทิ้ง</td></tr>
                         </tbody>
                     </table>
                 </div></div>
@@ -204,6 +205,11 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                             <tr><td><code class="c">BOTTLE_TRAVEL_MS</code> / <code class="c">BOTTLE_GAP_MS</code></td><td>2000 / 2500</td><td>2000 / 2500</td><td>เวลาขวดวิ่งข้ามจอ / ระยะห่างเฉลี่ย</td></tr>
                             <tr><td><code class="c">TAP_SEND_EVERY_MS</code></td><td>1000</td><td>1000</td><td>ส่งชุดข้อมูลทุก 1 วินาที</td></tr>
                             <tr><td><code class="c">FINISHERS_TO_END</code></td><td>10</td><td>10</td><td>จบรอบเมื่อมีคนถึงเส้นชัยครบ</td></tr>
+                            <tr><td><code class="c">OBSTACLE_GAP_M</code> / <code class="c">OBSTACLE_FIRST_M</code> / <code class="c">OBSTACLE_END_CLEAR_M</code></td><td>— (ไม่มี)</td><td><strong>18 / 30 / 15</strong></td><td>ระยะห่างเฉลี่ยของสิ่งกีดขวาง (0 = ไม่มี) / ชิ้นแรกที่ระยะ / ก่อนเส้นชัยโล่งกี่เมตร</td></tr>
+                            <tr><td><code class="c">OBSTACLE_MIX</code></td><td>—</td><td><strong>40,30,30</strong></td><td>สัดส่วน รั้วเตี้ย, รั้วสูง, กำแพง (%)</td></tr>
+                            <tr><td><code class="c">OBSTACLE_SETBACK_M</code> / <code class="c">OBSTACLE_STUN_MS</code></td><td>—</td><td><strong>2 / 1000</strong></td><td>ชนแล้วถอยกี่เมตร / สะดุดกี่ ms</td></tr>
+                            <tr><td><code class="c">JUMP_AIR_MS</code> / <code class="c">JUMP_GRACE_MS</code> / <code class="c">LANE_CHANGE_GAP_MS</code></td><td>—</td><td><strong>700 / 250 / 150</strong></td><td>กระโดดแล้วลอยนานเท่าไร (รั้วสูงต้อง 2 ครั้งในช่วงนี้) / กระโดดช้ากว่าจุดข้ามได้อีกเท่าไร / เปลี่ยนลู่ถี่สุด</td></tr>
+                            <tr><td><code class="c">OBSTACLE_LOOKAHEAD_M</code></td><td>—</td><td><strong>45</strong></td><td>ส่งสิ่งกีดขวางข้างหน้าให้ client ไกลกี่เมตร (ฉากมองเห็น 36 ม.)</td></tr>
                         </tbody>
                     </table>
                 </div></div>
@@ -365,7 +371,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                             <tr><td><code class="c">POST /api/auth/join {name, deviceKey}</code></td><td>ผู้เล่นเข้าด้วยชื่อ ได้ JWT (id + ชื่อ) ไม่บันทึกผู้เล่นลง DB</td></tr>
                             <tr><td><code class="c">POST /api/auth/login</code></td><td>admin เท่านั้น (รหัส + รหัสผ่าน)</td></tr>
                             <tr><td><code class="c">POST /api/attack/session</code></td><td>เปิด session ได้ nonce แรก, <code class="c">serverNow</code>, สถานะรอบ, ขวดช่วง ~5 วินาทีแรก</td></tr>
-                            <tr><td><code class="c">POST /api/attack/tap {nonce, taps, jumps, events:[{type:'collect', id, t}]}</code></td><td>ชุดข้อมูลทุก 1 วินาที คืนระยะ, power, buffUntil, อันดับ, nonce ถัดไป, ขวดช่วงถัดไป</td></tr>
+                            <tr><td><code class="c">POST /api/attack/tap {nonce, taps, jumps, events:[{type:'collect', id, t} | {type:'jump', t} | {type:'lane', lane, t}]}</code></td><td>ชุดข้อมูลทุก 1 วินาที คืนระยะสุทธิ, power, buffUntil, อันดับ, nonce ถัดไป, ขวดช่วงถัดไป, <code class="c">lane</code>, <code class="c">stunUntil</code>, <code class="c">hit</code> (ถ้าชนในชุดนี้), <code class="c">obstacles</code> ข้างหน้า, <code class="c">nearby[].lane</code></td></tr>
                             <tr><td><code class="c">POST /api/attack/skill {nonce, skill:'power'}</code></td><td>ใช้ Power ×2 (ต้องมี charge)</td></tr>
                             <tr><td><code class="c">GET /api/boss/quiz?skill=power</code> · <code class="c">POST /api/boss/quiz/answer</code></td><td>ขอคำถาม (ไม่ซ้ำในรอบ) / ส่งคำตอบ ถูก = +1 charge</td></tr>
                             <tr><td><code class="c">WS /api/raid-status</code></td><td>snapshot + event ไปจอทีวีและมือถือ</td></tr>
@@ -386,9 +392,11 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
   1. ตรวจ/หมุน nonce, คิดเพดาน taps+jumps และ jumps ตามเวลาจริงตั้งแต่ชุดก่อน
   2. อ่าน power, buff TTL, ระยะปัจจุบัน
   3. วน event collect ตามเวลา: SADD got → ใหม่? อ่านประเภทจาก bottles → ปรับ power (clamp 0..5)
-  4. แบ่งการกดตามช่วง → ZINCRBY dist
-  5. ข้ามเส้นชัย? → ZADD NX finish (เวลา interpolate)
-  6. คืน {distance, power, buffUntil, rank, finished}</code></pre></div>
+  3.1 event jump/lane: เก็บเวลากระโดด, เปลี่ยนลู่ทีละช่อง (ถี่เกิน LANE_CHANGE_GAP_MS ทิ้ง)
+  4. แบ่งการกดตามช่วง (ช่วงที่สะดุดอยู่ไม่ได้ระยะ)
+  4.1 ระยะข้ามสิ่งกีดขวาง? → คำนวณเวลาข้าม → เช็กลู่/จำนวนกระโดด → ชน = ถอย SETBACK + สะดุด (ทิ้งส่วนที่เหลือของชุด)
+  5. ZINCRBY dist (ติดลบได้เมื่อชน) / ข้ามเส้นชัย? → ZADD NX finish (เวลา interpolate)
+  6. คืน {distance, power, buffUntil, rank, finished, lane, stunUntil, hit, obstacles}</code></pre></div>
 
                 <h3 class="sub-h">4.3 Redis keys (ทั้งหมดอยู่ใต้ prefix <code class="c">run:</code>)</h3>
                 <div class="card"><div class="overflow-x-auto">
@@ -397,9 +405,11 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                         <tbody>
                             <tr><td><code class="c">raid:current</code></td><td>STRING (JSON)</td><td>รอบปัจจุบัน, สถานะ running/paused, endsAt, remainingMs (คงเป็น JSON ตามโค้ดเดิม อ่านครั้งเดียวได้ทั้งก้อน)</td></tr>
                             <tr><td><code class="c">raid:{id}:bottles</code></td><td>ZSET</td><td>ตารางขวด member <code class="c">id:type</code> คะแนน = tHit (ลบของเดิมแล้วเขียนใหม่ตอนเริ่มรอบ จากนั้นอ่านอย่างเดียว)</td></tr>
+                            <tr><td><code class="c">raid:{id}:obstacles</code></td><td>ZSET</td><td>ตารางสิ่งกีดขวาง member <code class="c">id:type:lane</code> (type = low/high/wall, lane = ลู่ที่โล่งของกำแพง) คะแนน = ระยะ (ซม.) เขียนตอนเริ่มรอบ จากนั้นอ่านอย่างเดียว</td></tr>
+                            <tr><td><code class="c">raid:{id}:lanes</code></td><td>HASH</td><td>ลู่ปัจจุบันของแต่ละคน (-1, 0, 1) ให้คนอื่นวาดเงาถูกลู่</td></tr>
                             <tr><td><code class="c">raid:{id}:dist</code></td><td>ZSET</td><td>ระยะ (ซม.) ของทุกคน = อันดับระหว่างแข่ง</td></tr>
                             <tr><td><code class="c">raid:{id}:finish</code></td><td>ZSET</td><td>เวลาถึงเส้นชัย (ms)</td></tr>
-                            <tr><td><code class="c">raid:{id}:p:{playerId}</code></td><td>HASH</td><td>power, last (เวลาชุดล่าสุด − เศษเวลาที่ยกไป), lastT, capRun, wStreak, wReact</td></tr>
+                            <tr><td><code class="c">raid:{id}:p:{playerId}</code></td><td>HASH</td><td>power, last (เวลาชุดล่าสุด − เศษเวลาที่ยกไป), lastT, capRun, wStreak, wReact, lane, laneT, stun (เวลาแข่งที่สะดุดถึง), j1/j2 (เวลากระโดดล่าสุด 2 ครั้ง)</td></tr>
                             <tr><td><code class="c">raid:{id}:got:{playerId}</code></td><td>SET</td><td>ขวดที่แตะแล้ว</td></tr>
                             <tr><td><code class="c">raid:{id}:buff:{playerId}</code></td><td>STRING + TTL</td><td>Power ×2 (หมดอายุเอง)</td></tr>
                             <tr><td><code class="c">raid:{id}:charge:{playerId}</code>, <code class="c">raid:{id}:quizseen:{playerId}</code></td><td>STRING / SET</td><td>charge จากควิซ / ข้อที่เจอแล้ว</td></tr>
@@ -413,7 +423,7 @@ powerMult:  level 0 → 0.4 | 1 → 0.6 | 2 → 0.8 | 3 → 1.0 (เริ่ม
                 <ul class="ul">
                     <li>เก็บ: admin (<code class="c">employees</code> เหลือเฉพาะ admin), สนาม (<code class="c">bosses</code>), รอบ (<code class="c">raids</code>), ควิซ, และ log (<code class="c">damage_logs</code>, <code class="c">quiz_attempts</code>, <code class="c">cheat_flags</code> มีคอลัมน์ <code class="c">player_name</code>)</li>
                     <li>log เขียนแบบ batch ไม่อยู่ในเส้นทางที่ผู้เล่นรอ ระหว่างแข่ง Redis เป็นแหล่งความจริง ตอนจบรอบสรุปอันดับลงตาราง</li>
-                    <li><code class="c">damage_logs.kind</code> รับ <code class="c">run</code>, <code class="c">jump</code> (damage = ซม. ส่วนกระโดด = gained − ส่วนวิ่งที่ปัดแล้ว ผลรวมเท่ากับระยะใน Redis พอดี), <code class="c">water</code>, <code class="c">empty</code>, <code class="c">beer</code>, <code class="c">power</code>, <code class="c">finish</code> (damage = เวลาแข่ง ms) <code class="c">quizzes.skill</code> รับ <code class="c">power</code> อย่างเดียว (migration ใน schema.sql รันซ้ำได้)</li>
+                    <li><code class="c">damage_logs.kind</code> รับ <code class="c">run</code>, <code class="c">jump</code> (damage = ซม. ส่วนกระโดด = ระยะก่อนหักตอนชน − ส่วนวิ่งที่ปัดแล้ว <code class="c">hit</code> (ชนสิ่งกีดขวาง damage = ซม.ที่ถอย) ผลรวม run + jump − hit เท่ากับระยะใน Redis พอดี), <code class="c">water</code>, <code class="c">empty</code>, <code class="c">beer</code>, <code class="c">power</code>, <code class="c">finish</code> (damage = เวลาแข่ง ms) <code class="c">quizzes.skill</code> รับ <code class="c">power</code> อย่างเดียว (migration ใน schema.sql รันซ้ำได้)</li>
                     <li><code class="c">bosses.bottle_gap_ms</code> (NULL ได้) ความถี่ขวดต่อสนาม | <code class="c">db:reset-game</code> ไม่ reset เลขรอบ เพื่อไม่ให้ชนกับ key ของรอบเก่าที่ยังค้างใน Redis</li>
                     <li>Seed: สนามตั้งต้น 200 ม. / 120 วินาที, ควิซกลุ่ม Power ×2 30 ข้อ (ย้ายจากควิซ 4 สกิลเดิม ต้องแก้เป็นเรื่องของบริษัทจริง)</li>
                 </ul>
@@ -659,7 +669,7 @@ find "$BACKUP_DIR" -name "*.backup" -type f -mtime +14 -delete
                 <h3 class="sub-h">9.2 การตัดสินใจที่ยืนยันแล้ว</h3>
                 <ul class="ul">
                     <li>✅ <strong>แข่งรายบุคคล</strong> ทุกคนอยู่สนามเดียวกัน</li>
-                    <li>✅ <strong>กระโดด = กดรัวเพื่อได้ระยะเพิ่ม</strong> เป็นปุ่มที่ 2 ไม่มีกระโดดหลบ</li>
+                    <li>✅ <strong>กระโดด = กดรัวเพื่อได้ระยะเพิ่ม</strong> เป็นปุ่มที่ 2 (ตั้งแต่ 22 ธ.ค. ใช้กระโดดข้ามรั้วได้ด้วย ดูข้อ 9.4)</li>
                     <li>✅ <strong>ขวดน้ำ +1, ขวดเปล่า −1, ขวดเบียร์ −2</strong> เมื่อแตะโดน Power Level 0–5</li>
                     <li>✅ <strong>สนาม 200 ม. / 120 วินาที / จบเมื่อ 10 คนถึง / รางวัล Top 3</strong></li>
                     <li>✅ <strong>ควิซ</strong> ใช้ชาร์จ Power ×2</li>
@@ -670,6 +680,14 @@ find "$BACKUP_DIR" -name "*.backup" -type f -mtime +14 -delete
                     <li>✅ <strong>สมดุลสองปุ่ม (1.2.1):</strong> วิ่ง 0.3 ม. / กระโดด 0.4 ม. / กระโดดไม่เกิน 3 ครั้งต่อวินาที</li>
                     <li>✅ <strong>ชื่อใน DB:</strong> คง <code class="c">power</code> และ <code class="c">water/empty/beer</code> (ไม่ใช้ overdrive/item) และคง <code class="c">raid:current</code> เป็น JSON</li>
                     <li>✅ <strong>"ขวด ×2 ความเร็ว":</strong> ขวดเคลื่อนเร็วกว่าฉากหลังอย่างน้อย 2 เท่าตลอดรอบ (ยืนยันแล้ว; ตั้งแต่ฉาก 3D ขวดวิ่งเข้าหาจากขอบฟ้าแทนการไหลจากขวา) ถ้าหมายถึงช่วงท้ายเกมขวดมาเร็วขึ้น 2 เท่า ทำได้ในตารางขวด (ลด <code class="c">BOTTLE_TRAVEL_MS</code>/<code class="c">BOTTLE_GAP_MS</code> ช่วง 30 วินาทีสุดท้าย) โดยไม่แก้โครงสร้าง</li>
+                </ul>
+                <h3 class="sub-h">9.4 ยืนยันเพิ่ม (22 ธ.ค.) สิ่งกีดขวางและเปลี่ยนลู่</h3>
+                <ul class="ul">
+                    <li>✅ <strong>สิ่งกีดขวาง 3 แบบ:</strong> รั้วเตี้ย (กระโดด 1) รั้วสูง (กระโดด 2 ติดกัน) กำแพง (เปลี่ยนลู่) ชนแล้วถอย 2 ม. + สะดุด 1 วินาที</li>
+                    <li>✅ <strong>เปลี่ยนลู่ 3 ช่อง</strong> ปัดซ้าย/ขวาบนฉาก (บนคอมพิวเตอร์ใช้ลูกศร/A/D)</li>
+                    <li>✅ <strong>ขวด:</strong> แตะเก็บได้ทุกลู่เหมือนเดิม ลู่ของขวดเป็นแค่ภาพ (เปลี่ยนเป็นต้องอยู่ลู่เดียวกันได้ภายหลังถ้าเล่นแล้วดูง่ายเกินไป)</li>
+                    <li>⚠️ <strong>กดกระโดดรัวผ่านรั้วได้เกือบทุกครั้ง</strong> จึงมีกำแพงที่ต้องเปลี่ยนลู่ให้ต้องมองและตัดสินใจ บอทที่ส่ง event กระโดด/เปลี่ยนลู่ก็ผ่านได้ (ยังไม่มีธงโกงเฉพาะข้อนี้ ดูผล <code class="c">cheat_flags</code> หลังซ้อมจริง)</li>
+                    <li>⚠️ <strong>DB:</strong> <code class="c">damage_logs.kind</code> เพิ่มค่า <code class="c">hit</code> ต้องรัน migration ใน <code class="c">db/schema.sql</code> (ตัวที่ ALTER CHECK) ก่อน deploy ฝั่ง Server ไม่เช่นนั้น log ทั้งชุดจะเขียนไม่ได้</li>
                 </ul>
             </section>
 

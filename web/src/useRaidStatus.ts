@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Skill } from './skills';
 
 export type RaceStatus = 'idle' | 'running' | 'paused' | 'finished' | 'stopped';
-export interface TopEntry { rank: number; empId: number; name: string; avatar?: string; distanceM: number; finishMs: number | null; power: number; x2: boolean }
+export interface TopEntry { rank: number; empId: number; name: string; avatar?: string; distanceM: number; finishMs: number | null; power: number; x2: boolean; stunned?: boolean }
 export interface PodiumEntry { rank: number; id: number; name: string; distanceCm: number; finishMs: number | null }
 export interface Snapshot {
   type: 'snapshot';

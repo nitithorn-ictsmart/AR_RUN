@@ -1,5 +1,5 @@
 'use strict';
-// ทดสอบแบบไม่แตะ DB / Redis: ตัวละคร (avatar) + JWT และ "นักวิ่งที่อยู่ใกล้" ใน tap.lua (รันผ่าน fengari ด้วย in-memory store)
+// ทดสอบแบบไม่แตะ DB / Redis: ตัวละคร (avatar) + JWT, "นักวิ่งที่อยู่ใกล้" และสิ่งกีดขวาง/เปลี่ยนลู่ใน tap.lua (รันผ่าน fengari ด้วย in-memory store)
 // npm run test:unit  (ใช้ JWT_SECRET จาก .env)
 const { createMemoryStore } = require('../services/shared/src/store');
 const { normalizeAvatar, AVATAR_RE } = require('../services/shared/src/avatar');
@@ -22,7 +22,7 @@ async function main() {
   // --- tap.lua: nearby
   const store = createMemoryStore();
   const K = (s) => `t:${s}`;
-  const keys = (pid) => [K(`nonce:${pid}`), K(`p:${pid}`), K(`buff:${pid}`), K('bottles'), K(`got:${pid}`), K('dist'), K('finish'), K('names'), K('avatars')];
+  const keys = (pid) => [K(`nonce:${pid}`), K(`p:${pid}`), K(`buff:${pid}`), K('bottles'), K(`got:${pid}`), K('dist'), K('finish'), K('names'), K('avatars'), K('obstacles'), K('lanes')];
   // ผู้เล่น 1..10 ระยะ 100, 200, …, 1000 ซม.
   for (let i = 1; i <= 10; i++) {
     await store.zAdd(K('dist'), i * 100, String(i));
@@ -30,16 +30,20 @@ async function main() {
     if (i !== 4) await store.hSet(K('avatars'), i, `${i % 4}-${i % 8}-${i % 6}`);
   }
   const G = config.game;
-  const tap = async (pid, nonce) => {
-    await store.set(K(`nonce:${pid}`), nonce, { ex: 60 });
-    await store.hSet(K(`p:${pid}`), 'power', String(G.powerStart));
-    const now = Date.now();
-    return store.runLua('tap', keys(pid), [
-      nonce, `${nonce}-next`, 60, now, 10000, 0, 0, 20000, 3600,
+  // เรียก tap.lua 1 ชุด: events = [[kind, ค่า, เวลาแข่ง]] (kind: c แตะขวด, j กระโดด, l เปลี่ยนลู่)
+  const call = async (st, pid, { nonce = 'n', now = Date.now(), nowRace = 10000, taps = 0, jumps = 0, events = [], trackCm = 20000 } = {}) => {
+    await st.set(K(`nonce:${pid}`), nonce, { ex: 60 });
+    return st.runLua('tap', keys(pid), [
+      nonce, `${nonce}-next`, 60, now, nowRace, taps, jumps, trackCm, 3600,
       G.maxTapsPerSec, G.maxJumpsPerSec, G.maxTapsPerRequest, G.tapSendEveryMs, G.tapCm, G.jumpCm,
       G.powerStart, G.powerMax, G.powerStep, G.maxSpeedMult, G.powerX2Mult, G.bottleTravelMs, G.bottleToleranceMs,
-      G.bottleLookaheadMs, pid, 0,
+      G.bottleLookaheadMs, pid, G.obstacleSetbackCm, G.obstacleStunMs, G.jumpAirMs, G.laneChangeGapMs, G.obstacleLookaheadM * 100, G.jumpGraceMs,
+      events.length, ...events.flat(),
     ]);
+  };
+  const tap = async (pid, nonce) => {
+    await store.hSet(K(`p:${pid}`), 'power', String(G.powerStart));
+    return call(store, pid, { nonce });
   };
   const parse = (r) => (r[15] ? String(r[15]).split(',').map((s) => s.split('|')) : []);
 
@@ -48,7 +52,7 @@ async function main() {
   let near = parse(r);
   ok(near.map((x) => x[0]).join() === '8,7,6,4,3,2', `ผู้เล่นอันดับกลาง: ข้างหน้า 3 ข้างหลัง 3 ไม่รวมตัวเอง (${near.map((x) => x[0]).join()})`);
   const p6 = near.find((x) => x[0] === '6');
-  ok(p6 && p6[1] === '600' && p6[2] === '2-6-0' && p6[3] === 'นักวิ่ง 6', 'ส่ง id|ซม.|ตัวละคร|ชื่อ ครบ');
+  ok(p6 && p6[1] === '600' && p6[2] === '2-6-0' && p6[3] === '0' && p6[4] === 'นักวิ่ง 6', 'ส่ง id|ซม.|ตัวละคร|ลู่|ชื่อ ครบ');
   ok(near.find((x) => x[0] === '4')?.[2] === '', 'คนที่ไม่มีตัวละครใน Redis ส่งค่าว่าง (server แปลงเป็นค่าเริ่มต้น)');
 
   near = parse(await tap('10', 'n10'));
@@ -59,10 +63,65 @@ async function main() {
   // คนที่ยังไม่มีระยะ (ยังไม่เคยกด) และไม่มีใครอื่น
   const solo = createMemoryStore();
   await solo.set('t:nonce:x', 'nx', { ex: 60 });
-  r = await solo.runLua('tap', keys('x').map((k) => k), [
-    'nx', 'nx2', 60, Date.now(), 1000, 0, 0, 20000, 3600, 10, 3, 30, 1000, 30, 40, 3, 5, 0.2, 3, 2, 2000, 400, 5000, 'x', 0,
-  ]);
+  r = await call(solo, 'x', { nonce: 'nx', nowRace: 1000 });
   ok(r[0] === 'ok' && !r[15], 'ไม่มีนักวิ่งคนอื่น → nearby ว่าง');
+
+  // --- tap.lua: สิ่งกีดขวางและเปลี่ยนลู่ (ผลลัพธ์: r[3] ระยะสุทธิ, r[4] ระยะรวม, r[16] ลู่, r[17] สะดุดถึง, r[18] ชน, r[19] สิ่งกีดขวางข้างหน้า, r[20] ระยะก่อนหัก)
+  const ob = createMemoryStore();
+  const T0 = 1700000000000;
+  // 1 = รั้วเตี้ย 10 ม., 2 = รั้วสูง 25 ม., 3 = กำแพงโล่งลู่ขวา (1) 40 ม., 4 = กำแพงโล่งลู่กลาง (0) 50 ม.
+  for (const [id, type, lane, cm] of [[1, 'low', 0, 1000], [2, 'high', 0, 2500], [3, 'wall', 1, 4000], [4, 'wall', 0, 5000]]) {
+    await ob.zAdd(K('obstacles'), cm, `${id}:${type}:${lane}`);
+  }
+  // ผู้เล่นใหม่ที่ระยะ cm: ส่งชุด 1 วินาที (nowRace 10000 → ช่วง 9000–10000) กด 10 ครั้ง = 300 ซม. ผ่านจุดที่เป็นสิ่งกีดขวาง
+  const run = async (pid, startCm, opts = {}) => {
+    await ob.zAdd(K('dist'), startCm, pid);
+    return call(ob, pid, { now: T0, taps: 10, ...opts });
+  };
+  const hitOf = (r) => r[18];
+
+  r = await run('a', 900);
+  ok(hitOf(r) === '1|low|1000|200' && Number(r[4]) === 800 && Number(r[3]) === -100 && Number(r[20]) === 100,
+    `รั้วเตี้ย ไม่กระโดด → ชน ถอยไป 8.0 ม. (ได้ ${r[4]} ซม., hit=${hitOf(r)})`);
+  ok(Number(r[17]) > 9000, 'ชนแล้วมีเวลาสะดุด');
+  // ชุดถัดไป (ช่วง 10000–11000) สะดุดถึง ~10333: กด 330 ซม. ได้แค่ราว 2 ใน 3 (กระโดดไว้ให้ผ่านรั้วเตี้ยรอบสอง)
+  const near2 = await call(ob, 'a', { nonce: 'a2', now: T0 + 1000, nowRace: 11000, taps: 7, jumps: 3, events: [['j', 0, 10800]] });
+  ok(!near2[18] && Number(near2[3]) > 150 && Number(near2[3]) < 300, `ช่วงสะดุดกดไม่ได้ระยะเต็ม (ได้ ${near2[3]} จาก 330 ซม.)`);
+
+  r = await run('b', 900, { taps: 7, jumps: 3, events: [['j', 0, 9200]] });
+  ok(!hitOf(r) && Number(r[4]) === 900 + 330, `รั้วเตี้ย กระโดดก่อนถึง → ผ่าน (${r[4]} ซม.)`);
+  r = await run('c', 900, { taps: 7, jumps: 3, events: [['j', 0, 9990]] });
+  ok(hitOf(r), 'กระโดดช้าเกินไป (หลังข้ามจุด) → ชน');
+  // กระโดดไว้ในชุดก่อนหน้า (จำไว้ใน Redis): ยังลอยอยู่ตอนข้าม → ผ่าน, ลอยหมดแล้ว → ชน
+  for (const [pid, jumpT, pass] of [['d1', 9990, true], ['d2', 9000, false]]) {
+    await run(pid, 900, { taps: 0, events: [['j', 0, jumpT]] });
+    r = await call(ob, pid, { nonce: 'n2', now: T0 + 1000, nowRace: 11000, taps: 10 }); // ข้ามราว 10333
+    ok(pass ? !hitOf(r) : !!hitOf(r), `กระโดดไว้ชุดก่อนหน้าที่ ${jumpT} → ข้ามตอน ~10333 ${pass ? 'ยังลอยอยู่ → ผ่าน' : 'ลอยหมดแล้ว → ชน'}`);
+  }
+
+  r = await run('e', 2400, { taps: 7, jumps: 3, events: [['j', 0, 9200]] });
+  ok(String(hitOf(r)).startsWith('2|high'), 'รั้วสูง กระโดดครั้งเดียว → ชน');
+  r = await run('f', 2400, { taps: 7, jumps: 3, events: [['j', 0, 9100], ['j', 0, 9200]] });
+  ok(!hitOf(r) && Number(r[4]) === 2400 + 330, 'รั้วสูง กระโดด 2 ครั้งติดกัน → ผ่าน');
+
+  r = await run('g', 3900);
+  ok(String(hitOf(r)).startsWith('3|wall') && Number(r[16]) === 0, 'กำแพง อยู่ลู่กลาง (ไม่โล่ง) → ชน');
+  r = await run('h', 3900, { events: [['l', 1, 9050]] });
+  ok(!hitOf(r) && Number(r[16]) === 1 && Number(r[4]) === 4200, 'กำแพง ย้ายไปลู่ขวา (โล่ง) ก่อนถึง → ผ่าน');
+  r = await run('i', 3900, { taps: 7, jumps: 3, events: [['j', 0, 9200]] });
+  ok(String(hitOf(r)).startsWith('3|wall'), 'กำแพง กระโดดไม่พ้น');
+  r = await run('j', 3900, { events: [['l', 1, 9990]] });
+  ok(hitOf(r), 'ย้ายลู่หลังข้ามกำแพงไปแล้ว → ชน');
+  r = await run('k', 3900, { events: [['l', -1, 9050], ['l', -1, 9060]] });
+  ok(Number(r[16]) === -1, 'เปลี่ยนลู่ทีละช่อง ถี่เกินไม่นับ (ลู่ = -1)');
+  r = await run('l', 4900, { events: [['l', -1, 9000], ['l', 1, 9300], ['l', 1, 9700]] });
+  ok(Number(r[16]) === 1 && !hitOf(r), `ย้ายซ้าย แล้วย้ายกลับ (ผ่านกำแพงโล่งลู่กลางตอนอยู่กลาง) ลู่ = ${r[16]}`);
+  ok(await ob.hmGet(K('lanes'), ['h', 'k']).then((v) => v.join() === '1,-1'), 'บันทึกลู่ของผู้เล่นไว้ให้คนอื่นวาดเงา');
+
+  r = await run('m', 100, { taps: 0 });
+  ok(String(r[19]).startsWith('1:low:0:1000'), `ส่งสิ่งกีดขวางข้างหน้าให้ client (${r[19]})`);
+  r = await run('n', 100, { events: [['x', 0, 9500]] }).then(() => 'x').catch(() => 'err');
+  ok(r === 'x', 'event ชนิดแปลกถูกข้ามเฉย ๆ ใน Lua (API ตรวจก่อนถึงตรงนี้)');
 
   console.log(failed ? `\n✗ ไม่ผ่าน ${failed} ข้อ` : '\n✓ ผ่านทั้งหมด');
   process.exit(failed ? 1 : 0);

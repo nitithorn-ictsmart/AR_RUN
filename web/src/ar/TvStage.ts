@@ -176,11 +176,13 @@ export class TvStage {
     ctx.beginPath(); ctx.ellipse(x, foot, 22 * k, 6 * k, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save();
     ctx.translate(x, foot); ctx.scale(k, k);
+    if (r.e.stunned) ctx.rotate(Math.sin(performance.now() / 60) * 0.1); // ชนสิ่งกีดขวาง: ตัวเซ
     const done = r.e.finishMs != null;
     drawRunner(ctx, 0, 0, r.e.avatar ?? '', {
       phase: done ? 0 : r.phase, swing: done ? 0.15 : Math.min(1, 0.25 + r.speed / 4), x2: r.e.x2, aura: Math.max(0, (r.e.power - 3) / 2),
     });
     ctx.restore();
+    if (r.e.stunned) { ctx.font = `${38 * k}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillText('💥', x, foot - 90 * k); }
   }
 
   /** คอลัมน์ซ้าย: อันดับ ชื่อ Power | คอลัมน์ขวา: ระยะหรือเวลาเข้าเส้นชัย */

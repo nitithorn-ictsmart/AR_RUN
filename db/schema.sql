@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS damage_logs (
   raid_id      INTEGER     NOT NULL REFERENCES raids(id),
   employee_id  INTEGER     NOT NULL,          -- id ผู้เล่น (จาก Redis ไม่มีในตาราง employees) หรือ admin
   player_name  VARCHAR(60),
-  kind         VARCHAR(16) NOT NULL CHECK (kind IN ('run', 'jump', 'water', 'empty', 'beer', 'power', 'finish')),
+  kind         VARCHAR(16) NOT NULL CHECK (kind IN ('run', 'jump', 'hit', 'water', 'empty', 'beer', 'power', 'finish')),
   hits         INTEGER     NOT NULL DEFAULT 1 CHECK (hits > 0),   -- จำนวนครั้งที่กด (run/jump) หรือ 1
   damage       INTEGER     NOT NULL CHECK (damage >= 0),          -- run/jump = ซม.ที่ได้, finish = เวลาแข่งที่ถึง (ms), อื่น ๆ = 0
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -111,7 +111,7 @@ UPDATE quizzes SET skill = 'power' WHERE skill <> 'power';
 ALTER TABLE quizzes ALTER COLUMN skill SET DEFAULT 'power';
 ALTER TABLE quizzes ADD CONSTRAINT quizzes_skill_check CHECK (skill IN ('power'));
 ALTER TABLE damage_logs DROP CONSTRAINT IF EXISTS damage_logs_kind_check;
-ALTER TABLE damage_logs ADD CONSTRAINT damage_logs_kind_check CHECK (kind IN ('run', 'jump', 'water', 'empty', 'beer', 'power', 'finish'));
+ALTER TABLE damage_logs ADD CONSTRAINT damage_logs_kind_check CHECK (kind IN ('run', 'jump', 'hit', 'water', 'empty', 'beer', 'power', 'finish'));
 ALTER TABLE raids DROP CONSTRAINT IF EXISTS raids_status_check;
 ALTER TABLE raids ADD CONSTRAINT raids_status_check CHECK (status IN ('running', 'finished', 'stopped'));
 

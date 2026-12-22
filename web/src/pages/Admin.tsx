@@ -9,7 +9,7 @@ interface Track { id: number; name: string; description: string | null; trackM: 
 interface Flag { id: number; reason: string; meta: Record<string, unknown> | null; created_at: string; player_name: string | null; employee_id: number }
 interface Quiz { id: number; question: string; choices: string[]; answerIndex: number; skill: Skill; isActive: boolean }
 interface RaidHistory { id: number; status: string; track_m: number; started_at: string; ended_at: string | null; track_name: string }
-interface RankRow { rank: number; name: string; distanceM: number; finishMs: number | null; taps: number; jumps: number; water: number; empty: number; beer: number; powerX2: number }
+interface RankRow { rank: number; name: string; distanceM: number; finishMs: number | null; taps: number; jumps: number; water: number; empty: number; beer: number; powerX2: number; hits: number }
 interface Summary {
   raid: { id: number; trackName: string; status: string; trackM: number; startedAt: string; endedAt: string | null; rewardText: string | null };
   totals: { players: number; finishers: number };
@@ -123,8 +123,8 @@ function RaidPanel({ onAuthError }: { onAuthError: () => void }) {
 
   function exportCsv(s: Summary) {
     const rows = [
-      ['อันดับ', 'ชื่อ', 'ระยะ (ม.)', 'เวลาเข้าเส้นชัย (วินาที)', 'กดวิ่ง', 'กดกระโดด', 'ขวดน้ำ', 'ขวดเปล่า', 'ขวดเบียร์', 'Power x2'],
-      ...s.ranking.map((t) => [t.rank, t.name, t.distanceM, t.finishMs == null ? '' : (t.finishMs / 1000).toFixed(2), t.taps, t.jumps, t.water, t.empty, t.beer, t.powerX2]),
+      ['อันดับ', 'ชื่อ', 'ระยะ (ม.)', 'เวลาเข้าเส้นชัย (วินาที)', 'กดวิ่ง', 'กดกระโดด', 'ขวดน้ำ', 'ขวดเปล่า', 'ขวดเบียร์', 'Power x2', 'ชนสิ่งกีดขวาง'],
+      ...s.ranking.map((t) => [t.rank, t.name, t.distanceM, t.finishMs == null ? '' : (t.finishMs / 1000).toFixed(2), t.taps, t.jumps, t.water, t.empty, t.beer, t.powerX2, t.hits]),
     ];
     const csv = '\uFEFF' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
@@ -207,11 +207,11 @@ function RaidPanel({ onAuthError }: { onAuthError: () => void }) {
               {summary.raid.rewardText && <p>🎁 รางวัล: {summary.raid.rewardText}</p>}
               <h3>อันดับ <button className="btn link small" onClick={() => exportCsv(summary)}>ดาวน์โหลด CSV</button></h3>
               <table>
-                <thead><tr><th>#</th><th>ชื่อ</th><th>ผล</th><th>วิ่ง</th><th>กระโดด</th><th>💧</th><th>🫙</th><th>🍺</th><th>⚡</th></tr></thead>
+                <thead><tr><th>#</th><th>ชื่อ</th><th>ผล</th><th>วิ่ง</th><th>กระโดด</th><th>💧</th><th>🫙</th><th>🍺</th><th>⚡</th><th>🚧</th></tr></thead>
                 <tbody>{summary.ranking.map((t) => (
                   <tr key={t.rank}><td>{t.rank}</td><td>{t.name}</td><td className="num">{resultOf(t)}</td>
                     <td className="num">{fmt(t.taps)}</td><td className="num">{fmt(t.jumps)}</td>
-                    <td className="num">{t.water}</td><td className="num">{t.empty}</td><td className="num">{t.beer}</td><td className="num">{t.powerX2}</td></tr>
+                    <td className="num">{t.water}</td><td className="num">{t.empty}</td><td className="num">{t.beer}</td><td className="num">{t.powerX2}</td><td className="num">{t.hits}</td></tr>
                 ))}</tbody>
               </table>
               <h3>รายการต้องสงสัย ({flags.length})</h3>

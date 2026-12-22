@@ -11,6 +11,8 @@ const keys = {
   bottles: (raidId) => `raid:${raidId}:bottles`, // ZSET ตารางขวด member "id:type" คะแนน = tHit (สร้างตอนเริ่ม อ่านอย่างเดียว)
   // HASH สถานะผู้เล่นในรอบ: power, last (เวลาชุดล่าสุด), lastT, ตัวนับกันโกง (capRun, wStreak, wReact) เขียนโดย lua/tap.lua
   player: (raidId, empId) => `raid:${raidId}:p:${empId}`,
+  obstacles: (raidId) => `raid:${raidId}:obstacles`, // ZSET ตารางสิ่งกีดขวาง member "id:type:lane" คะแนน = ระยะ (ซม.) สร้างตอนเริ่ม อ่านอย่างเดียว
+  lanes: (raidId) => `raid:${raidId}:lanes`, // HASH employeeId -> ลู่ปัจจุบัน (-1, 0, 1) ให้คนอื่นวาดเงาถูกลู่
   got: (raidId, empId) => `raid:${raidId}:got:${empId}`, // SET id ขวดที่ผู้เล่นแตะไปแล้ว (แตะได้ขวดละครั้ง)
   names: (raidId) => `raid:${raidId}:names`, // HASH employeeId -> display name
   avatars: (raidId) => `raid:${raidId}:avatars`, // HASH employeeId -> ตัวละคร "ผิว-เสื้อ-หมวก" (avatar.js)

@@ -95,7 +95,7 @@
 <g class="c-gray">
 <rect x="140" y="374" width="240" height="56" rx="8"/>
 <text class="th" x="260" y="392" text-anchor="middle" dominant-baseline="central">ผู้เล่นกดด้วยสองนิ้วโป้ง</text>
-<text class="ts" x="260" y="412" text-anchor="middle" dominant-baseline="central">วิ่ง+กระโดดรัว · แตะขวด · Power ×2</text>
+<text class="ts" x="260" y="412" text-anchor="middle" dominant-baseline="central">วิ่ง+กระโดด · แตะขวด · ข้ามรั้ว/เปลี่ยนลู่</text>
 </g>
 <line class="arr" x1="260" y1="430" x2="260" y2="458"/>
 <g class="c-teal">
@@ -197,11 +197,11 @@
   <section>
     <h2>2) Server ประมวลผลชุดกด 1 ครั้ง (POST /api/attack/tap)</h2>
     <p class="cap">ทำใน Lua script เดียวต่อ request จึงไม่ race ระหว่าง Run Service 2 instance และไม่มี state ในหน่วยความจำของ process</p>
-<svg class="chart" viewBox="0 0 680 900" role="img" aria-label="ขั้นตอนประมวลผลชุดกด">
+<svg class="chart" viewBox="0 0 680 988" role="img" aria-label="ขั้นตอนประมวลผลชุดกด">
 <g class="c-gray">
 <rect x="140" y="30" width="240" height="56" rx="8"/>
 <text class="th" x="260" y="48" text-anchor="middle" dominant-baseline="central">รับชุด {nonce, taps, jumps, events}</text>
-<text class="ts" x="260" y="68" text-anchor="middle" dominant-baseline="central">ทุก 1 วินาที · events: collect {id, t}</text>
+<text class="ts" x="260" y="68" text-anchor="middle" dominant-baseline="central">ทุก 1 วินาที · events: collect / jump / lane</text>
 </g>
 <line class="arr" x1="260" y1="86" x2="260" y2="114"/>
 <g class="c-amber">
@@ -236,8 +236,8 @@
 <line class="arr" x1="260" y1="352" x2="260" y2="380"/>
 <g class="c-teal">
 <rect x="140" y="382" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="400" text-anchor="middle" dominant-baseline="central">วน event collect ตามเวลา</text>
-<text class="ts" x="260" y="420" text-anchor="middle" dominant-baseline="central">บีบ t ให้อยู่ในช่วงที่เป็นไปได้</text>
+<text class="th" x="260" y="400" text-anchor="middle" dominant-baseline="central">วน event ตามเวลา</text>
+<text class="ts" x="260" y="420" text-anchor="middle" dominant-baseline="central">แตะขวด · จำเวลากระโดด · เปลี่ยนลู่</text>
 </g>
 <line class="arr" x1="260" y1="438" x2="260" y2="466"/>
 <g class="c-amber">
@@ -263,27 +263,42 @@
 <g class="c-purple">
 <rect x="140" y="644" width="240" height="56" rx="8"/>
 <text class="th" x="260" y="662" text-anchor="middle" dominant-baseline="central">แบ่งการกดเป็นช่วง → ระยะ</text>
-<text class="ts" x="260" y="682" text-anchor="middle" dominant-baseline="central">× Power Level × Power ×2 → ZINCRBY</text>
+<text class="ts" x="260" y="682" text-anchor="middle" dominant-baseline="central">× Power Level × Power ×2 (ช่วงสะดุด = 0)</text>
 </g>
 <line class="arr" x1="260" y1="700" x2="260" y2="728"/>
 <g class="c-amber">
 <polygon points="260,730 350,760 260,790 170,760"/>
-<text class="th" x="260" y="760" text-anchor="middle" dominant-baseline="central">ข้ามเส้นชัย?</text>
+<text class="th" x="260" y="752" text-anchor="middle" dominant-baseline="central">ข้ามสิ่งกีดขวาง</text>
+<text class="th" x="260" y="770" text-anchor="middle" dominant-baseline="central">แล้วไม่ผ่าน?</text>
 </g>
 <line class="arr" x1="350" y1="760" x2="468" y2="760"/>
 <text class="ts" x="409" y="748" text-anchor="middle">ใช่</text>
-<g class="c-teal">
+<g class="c-coral">
 <rect x="470" y="732" width="170" height="56" rx="8"/>
-<text class="th" x="555" y="750" text-anchor="middle" dominant-baseline="central">ZADD NX finish</text>
-<text class="ts" x="555" y="770" text-anchor="middle" dominant-baseline="central">ครบ 10 คน → race_end</text>
+<text class="th" x="555" y="750" text-anchor="middle" dominant-baseline="central">ชน: ถอย 2 ม. + สะดุด</text>
+<text class="ts" x="555" y="770" text-anchor="middle" dominant-baseline="central">ทิ้งส่วนที่เหลือของชุด</text>
 </g>
+<path class="arr" d="M640 760 L664 760 L664 936 L382 936"/>
 <line class="arr" x1="260" y1="790" x2="260" y2="818"/>
 <text class="ts" x="272" y="808">ไม่</text>
-<path class="arr" d="M555 788 L555 848 L382 848"/>
+<g class="c-amber">
+<polygon points="260,818 350,848 260,878 170,848"/>
+<text class="th" x="260" y="848" text-anchor="middle" dominant-baseline="central">ข้ามเส้นชัย?</text>
+</g>
+<line class="arr" x1="350" y1="848" x2="468" y2="848"/>
+<text class="ts" x="409" y="836" text-anchor="middle">ใช่</text>
+<g class="c-teal">
+<rect x="470" y="820" width="170" height="56" rx="8"/>
+<text class="th" x="555" y="838" text-anchor="middle" dominant-baseline="central">ZADD NX finish</text>
+<text class="ts" x="555" y="858" text-anchor="middle" dominant-baseline="central">ครบ 10 คน → race_end</text>
+</g>
+<line class="arr" x1="260" y1="878" x2="260" y2="906"/>
+<text class="ts" x="272" y="896">ไม่</text>
+<path class="arr" d="M555 876 L555 936 L382 936"/>
 <g class="c-gray">
-<rect x="140" y="820" width="240" height="56" rx="8"/>
-<text class="th" x="260" y="838" text-anchor="middle" dominant-baseline="central">ตอบกลับ</text>
-<text class="ts" x="260" y="858" text-anchor="middle" dominant-baseline="central">ระยะ, power, buffUntil, rank, serverNow</text>
+<rect x="140" y="908" width="240" height="56" rx="8"/>
+<text class="th" x="260" y="926" text-anchor="middle" dominant-baseline="central">ตอบกลับ</text>
+<text class="ts" x="260" y="946" text-anchor="middle" dominant-baseline="central">ระยะ, power, buffUntil, rank, serverNow</text>
 </g>
 </svg>
   </section>
@@ -296,7 +311,7 @@
 <g class="c-gray">
 <rect x="100" y="30" width="220" height="56" rx="8"/>
 <text class="th" x="210" y="48" text-anchor="middle" dominant-baseline="central">มือถือพนักงาน /play</text>
-<text class="ts" x="210" y="68" text-anchor="middle" dominant-baseline="central">วิ่ง · กระโดด · ขวด · ควิซ</text>
+<text class="ts" x="210" y="68" text-anchor="middle" dominant-baseline="central">วิ่ง · กระโดด · ขวด · สิ่งกีดขวาง · ควิซ</text>
 </g>
 <g class="c-gray">
 <rect x="360" y="30" width="220" height="56" rx="8"/>
